@@ -6,9 +6,9 @@
 
 ### Install the Mac preview
 
-1. Open **Apple menu → About This Mac**. Download the [Apple Silicon DMG](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-AppleSilicon-Preview.dmg) for an Apple M-series chip, or the [Intel DMG](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-Intel-Preview.dmg) for an Intel processor.
+1. Open **Apple menu → About This Mac**. Download the [Apple Silicon DMG](https://github.com/ramt11n/polwave/releases/download/v0.3.3/Polwave-0.3.3-macOS-AppleSilicon-Preview.dmg) for an Apple M-series chip, or the [Intel DMG](https://github.com/ramt11n/polwave/releases/download/v0.3.3/Polwave-0.3.3-macOS-Intel-Preview.dmg) for an Intel processor.
 2. Open the DMG, drag Polwave to **Applications**, and open the copy in **Applications**. If you have an older copy, quit it first and choose **Replace** when Finder asks.
-3. This preview is unnotarized. If macOS says it can’t verify Polwave, and you trust the official download, dismiss the warning. Go to **System Settings → Privacy & Security**, choose **Open Anyway**, and follow the confirmation prompt. If the helper installer shows the same warning, repeat the approval for that installer. A managed Mac may require an administrator’s help. If macOS reports damage or malware, stop the installation. [Apple’s first-open guidance](https://support.apple.com/en-us/102445) · [Preview checksums](https://github.com/ramt11n/polwave/releases/download/v0.3.2/SHA256SUMS-macOS-Preview.txt)
+3. This preview is unnotarized. If macOS says it can’t verify Polwave, and you trust the official download, dismiss the warning. Go to **System Settings → Privacy & Security**, choose **Open Anyway**, and follow the confirmation prompt. If the helper installer shows the same warning, repeat the approval for that installer. A managed Mac may require an administrator’s help. If macOS reports damage or malware, stop the installation. [Apple’s first-open guidance](https://support.apple.com/en-us/102445) · [Preview checksums](https://github.com/ramt11n/polwave/releases/download/v0.3.3/SHA256SUMS-macOS-Preview.txt)
 
 ### Install from source
 
@@ -16,12 +16,12 @@
 2. Quit Polwave if it’s already running. In Terminal, run the following from a folder where you can create a checkout.
 
    ```sh
-   git clone --depth 1 --branch v0.3.2 https://github.com/ramt11n/polwave.git
+   git clone --depth 1 --branch v0.3.3 https://github.com/ramt11n/polwave.git
    cd polwave
    bash tools/install-mac.sh
    ```
 
-   You can also download and unpack the [0.3.2 source ZIP](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.2.zip), open Terminal in the extracted folder, and run `bash tools/install-mac.sh` there. The build downloads Electron and can take several minutes. It installs to `~/Applications` for a new installation or reuses the existing writable standard Applications location. It keeps settings outside the app.
+   You can also download and unpack the [0.3.3 source ZIP](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.3.zip), open Terminal in the extracted folder, and run `bash tools/install-mac.sh` there. The build downloads Electron and can take several minutes. It installs to `~/Applications` for a new installation or reuses the existing writable standard Applications location. It keeps settings outside the app.
 
 ### Start sharing
 
@@ -45,6 +45,8 @@ For a TV, use **Test device on Wi-Fi** in **Setup values** to see whether it can
 ## Windows 10 and 11 x64
 
 Download the [Windows installer](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe), run it, and choose a language and installation location. Polwave opens to your connection snapshot. Use **Diagnostics** for route, public IPv4, and speed checks. **Settings → Open Mobile hotspot** opens Windows’ hotspot controls for a separate Wi‑Fi network. If Windows offers your VPN as a source, verify the connected device’s exit address. Polwave’s same-Wi-Fi gateway is available on macOS.
+
+The [Windows Gaming preview](https://github.com/ramt11n/polwave/releases/download/v0.3.3/Polwave-0.3.3-Windows-x64-Setup.exe) also includes game profiles and troubleshooting guides.
 
 ## Updates and current build trust
 

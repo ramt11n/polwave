@@ -73,3 +73,9 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 - Both DMGs mounted and passed checksum, architecture, bundle integrity, and embedded network helper checks.
 - The app copied from the Apple Silicon DMG launched and read the Wi-Fi and VPN route. The Intel build also launched and passed the route check through Rosetta. A launch on physical Intel hardware remains pending.
 - Gatekeeper rejected a standalone assessment of the unnotarized preview. The installation guide describes Apple’s per-app first-open approval and the local source build option. [Apple’s first-open guidance](https://support.apple.com/en-us/102445)
+
+## 0.3.3 Gaming preview
+
+- The macOS and Windows GitHub Actions jobs passed the unit and UI suites and produced installers. The UI tests cover English and Persian, keyboard and accessibility checks, optional public DNS, and preserving an active sharing session in the test fixture.
+- Apple Silicon and Intel DMGs passed image and SHA-256 verification. The packaged apps launched on an Apple Silicon Mac, with the Intel build running through Rosetta. Both completed the FC 27 DNS probe against a live VPN and returned the same gateway status before and after the probe.
+- A physical Xbox FC 27 login and match, a physical Intel Mac launch, and an interactive Windows installation require device tests. [Build results](https://github.com/ramt11n/polwave/actions/runs/49036127920)

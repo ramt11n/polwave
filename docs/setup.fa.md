@@ -6,9 +6,9 @@
 
 ### نصب نسخهٔ آزمایشی مک
 
-1. از منوی اپل **About This Mac** را باز کن. برای تراشهٔ سری M، [فایل اپل سیلیکون](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-AppleSilicon-Preview.dmg) و برای پردازندهٔ Intel، [فایل اینتل](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-Intel-Preview.dmg) را بگیر.
+1. از منوی اپل **About This Mac** را باز کن. برای تراشهٔ سری M، [فایل اپل سیلیکون](https://github.com/ramt11n/polwave/releases/download/v0.3.3/Polwave-0.3.3-macOS-AppleSilicon-Preview.dmg) و برای پردازندهٔ Intel، [فایل اینتل](https://github.com/ramt11n/polwave/releases/download/v0.3.3/Polwave-0.3.3-macOS-Intel-Preview.dmg) را بگیر.
 2. فایل DMG را باز کن، پُل‌وِیو را به پوشهٔ **Applications** بکش و برنامه را از همان پوشه باز کن. اگر نسخهٔ قبلی را داری، اول آن را ببند و وقتی Finder پرسید، **Replace** را بزن.
-3. این نسخهٔ آزمایشی به تأیید اپل نرسیده است. اگر مک گفت نمی‌تواند برنامه را تأیید کند و به فایل رسمی گیت‌هاب اعتماد داری، پیام را ببند. در تنظیمات سیستم وارد **Privacy & Security** شو، **Open Anyway** را بزن و پیام تأیید مک را دنبال کن. اگر نصب ابزار شبکه هم همین پیام را نشان داد، همین تأیید را برای آن انجام بده. اگر مک اعلام کرد فایل خراب است یا بدافزار دارد، نصب را متوقف کن. [راهنمای اپل](https://support.apple.com/en-us/102445) · [هش فایل‌های آزمایشی](https://github.com/ramt11n/polwave/releases/download/v0.3.2/SHA256SUMS-macOS-Preview.txt)
+3. این نسخهٔ آزمایشی به تأیید اپل نرسیده است. اگر مک گفت نمی‌تواند برنامه را تأیید کند و به فایل رسمی گیت‌هاب اعتماد داری، پیام را ببند. در تنظیمات سیستم وارد **Privacy & Security** شو، **Open Anyway** را بزن و پیام تأیید مک را دنبال کن. اگر نصب ابزار شبکه هم همین پیام را نشان داد، همین تأیید را برای آن انجام بده. اگر مک اعلام کرد فایل خراب است یا بدافزار دارد، نصب را متوقف کن. [راهنمای اپل](https://support.apple.com/en-us/102445) · [هش فایل‌های آزمایشی](https://github.com/ramt11n/polwave/releases/download/v0.3.3/SHA256SUMS-macOS-Preview.txt)
 
 ### نصب از کد منبع
 
@@ -16,12 +16,12 @@
 2. اگر پُل‌وِیو باز است، آن را ببند. در ترمینال دستورهای زیر را اجرا کن.
 
    ```sh
-   git clone --depth 1 --branch v0.3.2 https://github.com/ramt11n/polwave.git
+   git clone --depth 1 --branch v0.3.3 https://github.com/ramt11n/polwave.git
    cd polwave
    bash tools/install-mac.sh
    ```
 
-   می‌توانی [فایل ZIP کد منبع نسخهٔ ۰٫۳٫۲](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.2.zip) را هم از گیت‌هاب بگیری، از حالت فشرده خارج کنی و داخل پوشهٔ آن `bash tools/install-mac.sh` را اجرا کنی. ساخت ممکن است چند دقیقه طول بکشد. برنامه در `~/Applications` یا در محل قابل‌نوشتن نسخهٔ قبلی نصب می‌شود و تنظیماتت باقی می‌ماند.
+   می‌توانی [فایل ZIP کد منبع نسخهٔ ۰٫۳٫۳](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.3.zip) را هم از گیت‌هاب بگیری، از حالت فشرده خارج کنی و داخل پوشهٔ آن `bash tools/install-mac.sh` را اجرا کنی. ساخت ممکن است چند دقیقه طول بکشد. برنامه در `~/Applications` یا در محل قابل‌نوشتن نسخهٔ قبلی نصب می‌شود و تنظیماتت باقی می‌ماند.
 
 ### شروع اشتراک‌گذاری
 
@@ -45,6 +45,8 @@
 ## ویندوز ۱۰ و ۱۱، ۶۴ بیتی
 
 [فایل نصب ویندوز](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe) را اجرا کن و زبان و محل نصب را انتخاب کن. بخش **عیب‌یابی** مسیر IPv4، آی‌پی عمومی و سرعت را بررسی می‌کند. از **تنظیمات ← باز کردن هات‌اسپات** می‌توانی تنظیمات هات‌اسپات خود ویندوز را باز کنی. هات‌اسپات ویندوز یک شبکهٔ جدا می‌سازد. اگر وی‌پی‌ان در فهرست منابع بود، آی‌پی خروجی را روی دستگاه مقصد هم بررسی کن.
+
+[نسخهٔ آزمایشی ویندوز](https://github.com/ramt11n/polwave/releases/download/v0.3.3/Polwave-0.3.3-Windows-x64-Setup.exe) راهنمای اختصاصی بازی‌های آنلاین را هم دارد.
 
 ## به‌روزرسانی و امنیت نصب
 
