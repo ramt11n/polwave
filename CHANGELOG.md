@@ -1,10 +1,11 @@
 # Changelog
 
-## 0.3.1 · In development
+## 0.3.1 · Mac source installation
 
 - Apple Silicon and Intel Mac installers use single-architecture bundles and smaller compressed disk images.
 - Mac updates use an archive matched to the installed architecture. The universal archive remains available to the 0.3.0 updater.
 - The public release process requires Developer ID signatures and Apple notarization tickets for Mac artifacts.
+- A source installer builds and installs Polwave locally on Apple Silicon and Intel Macs.
 - Network scans run less often while the dashboard is idle.
 
 ## 0.3.0 · Device control and connection checks

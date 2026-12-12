@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import AppKit
 
 struct InvalidUpdate: Error {}
 
@@ -46,18 +47,24 @@ func swap(_ from: URL, _ to: URL) throws {
     static func main() {
         do {
             let args = Array(CommandLine.arguments.dropFirst())
-            guard args.count == 4, getuid() != 0, let pid = Int32(args[0]), pid > 1, pid != getpid()
-                else { throw InvalidUpdate() }
-            let app = URL(fileURLWithPath: args[1]).standardizedFileURL
+            guard args.count == 4, getuid() != 0 else { throw InvalidUpdate() }
+            let destination = URL(fileURLWithPath: args[1]).standardizedFileURL
+            let parent = destination.deletingLastPathComponent().resolvingSymlinksInPath()
+            let app = parent.appendingPathComponent(destination.lastPathComponent, isDirectory: true)
             let candidate = URL(fileURLWithPath: args[2]).standardizedFileURL
             let staging = candidate.deletingLastPathComponent()
             guard app.pathExtension == "app", candidate.lastPathComponent == "Polwave.app",
                   staging.lastPathComponent.hasPrefix(".polwave-update-"),
-                  staging.deletingLastPathComponent().path == app.deletingLastPathComponent().path,
+                  staging.deletingLastPathComponent().path == parent.path,
                   staging.path == staging.resolvingSymlinksInPath().path,
                   app.path == app.resolvingSymlinksInPath().path else { throw InvalidUpdate() }
-            try inspect(app, version: nil)
             try inspect(candidate, version: args[3])
+            if args[0] == "--install-local" {
+                try installLocally(candidate, at: app)
+                return
+            }
+            guard let pid = Int32(args[0]), pid > 1, pid != getpid() else { throw InvalidUpdate() }
+            try inspect(app, version: nil)
             let oldTeam = try team(app.path)
             guard oldTeam == "not set" || oldTeam == (try? team(candidate.path)) else { throw InvalidUpdate() }
             for _ in 0..<120 {
@@ -77,6 +84,26 @@ func swap(_ from: URL, _ to: URL) throws {
         } catch {
             FileHandle.standardError.write(Data("Polwave could not apply the update.\n".utf8))
             exit(1)
+        }
+    }
+
+    private static func installLocally(_ candidate: URL, at app: URL) throws {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: "app.polwave.desktop").contains(where: {
+            $0.bundleURL?.resolvingSymlinksInPath().path == app.path
+        }) else {
+            FileHandle.standardError.write(Data("Quit the installed Polwave before replacing it.\n".utf8))
+            throw InvalidUpdate()
+        }
+        var existing = stat()
+        if lstat(app.path, &existing) == 0 {
+            try inspect(app, version: nil)
+            let installedTeam = try team(app.path)
+            guard installedTeam == "not set" || installedTeam == (try? team(candidate.path)) else { throw InvalidUpdate() }
+            try swap(app, candidate)
+        } else {
+            guard errno == ENOENT,
+                  renameatx_np(AT_FDCWD, candidate.path, AT_FDCWD, app.path, UInt32(RENAME_EXCL)) == 0
+                else { throw InvalidUpdate() }
         }
     }
 }

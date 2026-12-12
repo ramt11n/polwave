@@ -18,9 +18,9 @@ Read-only PowerShell uses the winning IPv4 route and adapter properties. Setting
 
 ## Build and package
 
-- Install Node.js 22.12 or later. Run `npm ci` and `python3 -m pip install Pillow`.
-- On macOS, install the Xcode command line tools and run `npm run package:mac`. This makes a local DMG and update archive for the build Mac’s architecture. Set `POLWAVE_MAC_TARGET` to `arm64` or `x64` to select the output explicitly. Run `node tools/smoke-mac.cjs` to check the packaged UI and native network IPC. The DMG contains the app, an Applications shortcut, and bilingual instructions. The app bundles the network helper installer.
-- On Windows, run `python tools/draw-assets.py` and `npm run package:win`. The output is `release/Polwave-<version>-Windows-x64-Setup.exe`. NSIS offers an English/Farsi selector and a location picker. It creates uninstall and Start Menu entries. Some standard NSIS labels in Farsi mode fall back to English.
+- Install Node.js 22.12 or later. Run `npm ci` when building without the source installer.
+- On macOS, install the Xcode command line tools. Run `bash tools/install-mac.sh` to build and install Polwave locally, or run `npm run package:mac` to create a development DMG and update archive for the build Mac’s architecture. Set `POLWAVE_MAC_TARGET` to `arm64` or `x64` to select the package output explicitly. Run `node tools/smoke-mac.cjs` to check the packaged UI and native network IPC. The app bundles the network helper installer.
+- On Windows, run `python -m pip install Pillow`, `python tools/draw-assets.py`, and `npm run package:win`. The output is `release/Polwave-<version>-Windows-x64-Setup.exe`. NSIS offers an English/Farsi selector and a location picker. It creates uninstall and Start Menu entries. Some standard NSIS labels in Farsi mode fall back to English.
 - Packaging uses pinned Electron and build dependencies in `package-lock.json`. Font license notices ship next to the fonts. An npm dependency inventory can be generated with `npm sbom --sbom-format cyclonedx`.
 - Standard CI generates development artifacts. Public Mac builds use Developer ID signatures, Hardened Runtime, and Apple notarization. Release staging validates the resulting tickets and assesses the packaged apps with Gatekeeper. [Distribution build instructions](releases.md#publish-a-version)
 

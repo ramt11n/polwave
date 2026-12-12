@@ -64,7 +64,6 @@ else
   codesign --force --sign - "$helper"
   pkgbuild --root "$payload" --identifier app.polwave.gateway --version "$version" --ownership recommended "$helper_pkg"
 fi
-python3 tools/draw-assets.py
 options=(--mac dir "--$target" --publish never -c.mac.notarize=false)
 if [[ "$mode" == distribution ]]; then
   printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
@@ -86,6 +85,7 @@ else
   codesign --force --deep --sign - "$app"
 fi
 codesign --verify --deep --strict "$app"
+if [[ "${POLWAVE_MAC_APP_ONLY:-0}" == 1 ]]; then exit 0; fi
 ditto "$app" "$staging/Polwave.app"
 if [[ ! -L "$staging/Applications" ]]; then ln -s /Applications "$staging/Applications"; fi
 cp tools/Start-Here.txt "$staging/Start Here.txt"

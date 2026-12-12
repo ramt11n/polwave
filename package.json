@@ -35,7 +35,7 @@
       "target": "dir",
       "category": "public.app-category.utilities",
       "electronLanguages": ["en", "fa"],
-      "icon": "build/icon.icns",
+      "icon": "native/Polwave.icns",
       "extraResources": [
         {
           "from": "build/Polwave Network Helper.pkg",

@@ -39,3 +39,17 @@ fi
 test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$temp/Polwave.app/Contents/Info.plist")" = 0.2.1
 test ! -e "$staging"
 printf '%s\n' 'The macOS helper rejected the wrong version and replaced the test app at its original path.'
+
+staging="$temp/.polwave-update-local"
+mkdir -p "$staging/Polwave.app/Contents/MacOS"
+fixture "$staging/Polwave.app" 0.3.0
+"$temp/update-swap" --install-local "$temp/First Install.app" "$staging/Polwave.app" 0.3.0
+test ! -e "$staging/Polwave.app"
+test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$temp/First Install.app/Contents/Info.plist")" = 0.3.0
+
+mkdir -p "$staging/Polwave.app/Contents/MacOS"
+fixture "$staging/Polwave.app" 0.3.1
+"$temp/update-swap" --install-local "$temp/First Install.app" "$staging/Polwave.app" 0.3.1
+test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$temp/First Install.app/Contents/Info.plist")" = 0.3.1
+test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$staging/Polwave.app/Contents/Info.plist")" = 0.3.0
+printf '%s\n' 'The source installer installed locally and exchanged the existing bundle in place.'
