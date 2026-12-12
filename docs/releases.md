@@ -21,3 +21,7 @@ Updates check on launch and every six hours while enabled. The app waits for an 
 3. Run `node tools/stage-release.cjs` on macOS, then `POLWAVE_UPDATE_KEY_FILE=/path/to/private-key npm run release:sign -- build/publish-vX.Y.Z`. Staging rejects missing Mac notarization tickets. Compare the emitted hashes before publishing. The private key must match `src/update-public.pem`.
 4. Tag the exact tested commit with `vX.Y.Z` and publish one GitHub Release with the complete staged directory. Mark stable releases as latest. Never replace a released executable without a new version.
 5. On a clean test installation of the previous release, verify the update path, retained settings, and release version. A separate physical console test is needed for gateway changes.
+
+## Mac preview downloads
+
+Set `POLWAVE_MAC_SIGNING=preview` when building a manual Mac preview. It creates a clearly labelled DMG with first-open instructions. Attach Apple Silicon and Intel DMGs and their SHA-256 checksums to a GitHub prerelease. Keep the stable update feed for release artifacts that pass the release checks. [Mac setup guide](setup.md#macos-13-and-later)

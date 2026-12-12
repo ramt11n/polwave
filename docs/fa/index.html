@@ -34,13 +34,32 @@
         <h1>وی‌پی‌ان کامپیوتر <span>روی دستگاه‌هایت</span></h1>
         <p>وی‌پی‌ان مک را با تلویزیون هوشمند، پلی‌استیشن ۵، ایکس‌باکس و دستگاه‌های دیگر روی همان وای‌فای به اشتراک بگذار. پُل‌وِیو رایگان و متن‌باز است و راهنمای فارسی دارد.</p>
         <div class="actions">
-          <a class="download" href="https://github.com/ramt11n/polwave/blob/main/docs/setup.fa.md">نصب روی مک</a>
+          <a class="download" href="#mac-download">دانلود برای مک</a>
           <a class="download" href="https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe">دانلود برای ویندوز</a>
         </div>
-        <p class="note"><strong>روی مک، برنامه از کد منبع گیت‌هاب ساخته می‌شود.</strong> ترمینال، Node.js و ابزارهای خط فرمان اپل لازم‌اند. ممکن است Gatekeeper جلوی باز شدن فایل DMG قبلی را بگیرد.</p>
         <p class="note"><strong>ویندوز ۱۰ و ۱۱، ۶۴ بیتی</strong> مسیر وی‌پی‌ان، آی‌پی عمومی و سرعت اتصال را بررسی می‌کند. اشتراک‌گذاری در ویندوز در برنامهٔ توسعه است.</p>
       </div>
       <img class="preview" src="../images/setup-fa.png" width="1400" height="900" alt="صفحهٔ فارسی راه‌اندازی دستگاه در پُل‌وِیو">
+    </section>
+    <section class="mac-install" id="mac-download" aria-labelledby="mac-install-title">
+      <h2 id="mac-install-title">نصب پُل‌وِیو روی مک</h2>
+      <p>از منوی اپل <strong>About This Mac</strong> را باز کن. اگر جلوی <bdi>Chip</bdi> نام یکی از تراشه‌های سری M را دیدی، نسخهٔ اپل سیلیکون را بگیر. اگر جلوی <bdi>Processor</bdi> نام Intel را دیدی، نسخهٔ اینتل را بگیر. برنامه به macOS ۱۳ یا جدیدتر نیاز دارد.</p>
+      <p class="note">این نسخهٔ آزمایشی به تأیید اپل نرسیده است. ممکن است مک در اولین اجرا از تو بخواهد باز کردن برنامه را تأیید کنی.</p>
+      <div class="actions">
+        <a class="download" href="https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-AppleSilicon-Preview.dmg">دانلود برای اپل سیلیکون</a>
+        <a class="download" href="https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-Intel-Preview.dmg">دانلود برای اینتل</a>
+      </div>
+      <ol>
+        <li>فایل DMG را باز کن، پُل‌وِیو را به <bdi>Applications</bdi> بکش و از همان پوشه بازش کن.</li>
+        <li>اگر مک گفت نمی‌تواند برنامه را تأیید کند و به فایل دانلودشده اعتماد داری، پیام را ببند. در تنظیمات سیستم وارد <bdi>Privacy &amp; Security</bdi> شو، <bdi>Open Anyway</bdi> را بزن و پیام تأیید مک را دنبال کن.</li>
+        <li>در برنامه به <strong>تنظیمات ← ابزار شبکه ← نصب ابزار شبکه</strong> برو. نصب ابزار به اجازهٔ مدیر مک نیاز دارد.</li>
+      </ol>
+      <p class="note">اگر <bdi>Open Anyway</bdi> در دسترس نیست، از راهنمای نصب از کد منبع استفاده کن یا با مدیر مک هماهنگ کن.</p>
+      <nav class="install-links" aria-label="راهنمای نصب روی مک">
+        <a href="https://github.com/ramt11n/polwave/blob/main/docs/setup.fa.md">راهنمای کامل مک و نصب از کد منبع</a>
+        <a href="https://support.apple.com/en-us/102445">راهنمای اپل برای اولین اجرا</a>
+        <a href="https://github.com/ramt11n/polwave/releases/download/v0.3.2/SHA256SUMS-macOS-Preview.txt">هش SHA-256</a>
+      </nav>
     </section>
     <div class="guide-grid">
       <section>

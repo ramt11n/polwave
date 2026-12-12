@@ -4,18 +4,24 @@
 
 ## مک با macOS 13 یا جدیدتر
 
+### نصب نسخهٔ آزمایشی مک
+
+1. از منوی اپل **About This Mac** را باز کن. برای تراشهٔ سری M، [فایل اپل سیلیکون](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-AppleSilicon-Preview.dmg) و برای پردازندهٔ Intel، [فایل اینتل](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-Intel-Preview.dmg) را بگیر.
+2. فایل DMG را باز کن، پُل‌وِیو را به پوشهٔ **Applications** بکش و برنامه را از همان پوشه باز کن.
+3. این نسخهٔ آزمایشی به تأیید اپل نرسیده است. اگر مک گفت نمی‌تواند برنامه را تأیید کند و به فایل رسمی گیت‌هاب اعتماد داری، پیام را ببند. در تنظیمات سیستم وارد **Privacy & Security** شو، **Open Anyway** را بزن و پیام تأیید مک را دنبال کن. اگر نصب ابزار شبکه هم همین پیام را نشان داد، همین تأیید را برای آن انجام بده. اگر مک اعلام کرد فایل خراب است یا بدافزار دارد، نصب را متوقف کن. [راهنمای اپل](https://support.apple.com/en-us/102445) · [هش فایل‌های آزمایشی](https://github.com/ramt11n/polwave/releases/download/v0.3.2/SHA256SUMS-macOS-Preview.txt)
+
 ### نصب از کد منبع
 
 1. Node.js نسخهٔ ۲۲٫۱۲ یا جدیدتر را نصب کن. برای نصب ابزارهای رایگان خط فرمان اپل، در ترمینال `xcode-select --install` را اجرا کن و مراحل پنجرهٔ نصب را دنبال کن. [دانلود Node.js](https://nodejs.org/en/download) · [راهنمای ابزارهای اپل](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/)
 2. اگر پُل‌وِیو باز است، آن را ببند. در ترمینال دستورهای زیر را اجرا کن.
 
    ```sh
-   git clone --depth 1 --branch v0.3.1 https://github.com/ramt11n/polwave.git
+   git clone --depth 1 --branch v0.3.2 https://github.com/ramt11n/polwave.git
    cd polwave
    bash tools/install-mac.sh
    ```
 
-   می‌توانی [فایل ZIP کد منبع نسخهٔ ۰٫۳٫۱](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.1.zip) را هم از گیت‌هاب بگیری، از حالت فشرده خارج کنی و داخل پوشهٔ آن `bash tools/install-mac.sh` را اجرا کنی. ساخت ممکن است چند دقیقه طول بکشد. برنامه در `~/Applications` یا در محل قابل‌نوشتن نسخهٔ قبلی نصب می‌شود و تنظیماتت باقی می‌ماند. اگر فایل DMG قدیمی پیغام «Apple could not verify Polwave» می‌دهد، از همین روش نصب محلی استفاده کن. [راهنمای باز کردن برنامه‌ها در مک](https://support.apple.com/en-us/102445)
+   می‌توانی [فایل ZIP کد منبع نسخهٔ ۰٫۳٫۲](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.2.zip) را هم از گیت‌هاب بگیری، از حالت فشرده خارج کنی و داخل پوشهٔ آن `bash tools/install-mac.sh` را اجرا کنی. ساخت ممکن است چند دقیقه طول بکشد. برنامه در `~/Applications` یا در محل قابل‌نوشتن نسخهٔ قبلی نصب می‌شود و تنظیماتت باقی می‌ماند.
 
 ### شروع اشتراک‌گذاری
 

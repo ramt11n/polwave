@@ -16,7 +16,7 @@ case "$target" in
 esac
 mode="${POLWAVE_MAC_SIGNING:-development}"
 case "$mode" in
-  development) ;;
+  development|preview) ;;
   distribution)
     : "${POLWAVE_MAC_APP_IDENTITY:?Set the Developer ID Application identity}"
     : "${POLWAVE_MAC_INSTALLER_IDENTITY:?Set the Developer ID Installer identity}"
@@ -29,6 +29,7 @@ case "$mode" in
 esac
 dmgs="release/Polwave-${version}-macOS-${label}.dmg"
 archive="release/Polwave-${version}-macOS-${label}.zip"
+if [[ "$mode" == preview ]]; then dmgs="${dmgs%.dmg}-Preview.dmg"; fi
 mkdir -p build
 work="$(mktemp -d "$PWD/build/mac-package-$target.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -89,7 +90,29 @@ if [[ "${POLWAVE_MAC_APP_ONLY:-0}" == 1 ]]; then exit 0; fi
 ditto "$app" "$staging/Polwave.app"
 if [[ ! -L "$staging/Applications" ]]; then ln -s /Applications "$staging/Applications"; fi
 cp tools/Start-Here.txt "$staging/Start Here.txt"
-if [[ "$mode" == development ]]; then
+if [[ "$mode" == preview ]]; then
+  cat >> "$staging/Start Here.txt" <<'EOF'
+
+FIRST OPEN ON macOS
+
+This preview has not been notarized by Apple. Only approve the copy you
+downloaded from the official ramt11n/polwave GitHub release and trust.
+If macOS says it cannot verify Polwave, dismiss the alert and open
+System Settings → Privacy & Security → Open Anyway. Confirm Open.
+If the network helper shows the same warning, repeat for that installer.
+For source installation and troubleshooting, see:
+https://github.com/ramt11n/polwave/blob/main/docs/setup.md
+
+اولین اجرا روی مک
+
+این نسخهٔ آزمایشی به تأیید اپل نرسیده است. فقط نسخه‌ای را تأیید کنید که
+از انتشار رسمی ramt11n/polwave در گیت‌هاب گرفته‌اید و به آن اعتماد دارید.
+اگر مک گفت نمی‌تواند برنامه را تأیید کند، پیام را ببندید و در تنظیمات
+سیستم به Privacy & Security بروید. Open Anyway و سپس Open را بزنید.
+اگر نصب ابزار شبکه هم همین پیام را نشان داد، همین مراحل را برای آن انجام دهید.
+https://github.com/ramt11n/polwave/blob/main/docs/setup.fa.md
+EOF
+elif [[ "$mode" == development ]]; then
   cat >> "$staging/Start Here.txt" <<'EOF'
 
 Local development build. Public distribution requires Developer ID signing and Apple notarization.
@@ -97,6 +120,10 @@ Local development build. Public distribution requires Developer ID signing and A
 EOF
 fi
 hdiutil create -ov -volname "$volume" -srcfolder "$staging" -format ULMO "$dmgs"
+if [[ "$mode" == preview ]]; then
+  (cd release && shasum -a 256 "$(basename "$dmgs")")
+  exit 0
+fi
 if [[ "$mode" == distribution ]]; then
   codesign --force --timestamp --sign "$POLWAVE_MAC_APP_IDENTITY" "$dmgs"
   notarize "$dmgs"

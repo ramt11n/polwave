@@ -25,9 +25,8 @@ Polwave is a local VPN bridge project for Windows PCs and Macs. It’s designed 
 
 | Download | What it does |
 | --- | --- |
-| **[Install on macOS from source](docs/setup.md#macos-13-and-later)** | Multi-device IPv4 gateway. The installer builds Polwave on your Mac using Terminal, Node.js, and Apple Command Line Tools. |
+| **[macOS downloads and setup](https://ramt11n.github.io/polwave/#mac-download)** | Apple Silicon and Intel DMG previews for macOS 13 or later. macOS may require first-open approval. [Source installation](docs/setup.md#install-from-source) is also available. |
 | **[Windows x64 installer](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe)** | Route and speed diagnostics, plus a shortcut to Windows Mobile hotspot settings. Windows 10/11 x64. |
-| [Releases](https://github.com/ramt11n/polwave/releases) · [SHA-256 checksums](https://github.com/ramt11n/polwave/releases/latest/download/SHA256SUMS.txt) | The older Mac DMG is a development preview that Gatekeeper can block. |
 
 ### Share with a device from macOS
 

@@ -30,6 +30,11 @@ p { color: #d3cae2; }
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
 .download { display: grid; place-items: center; padding: .65rem .55rem; border: 1px solid #a68ce2; border-radius: .55rem; color: #1c1433; background: #c4aaff; font-weight: 680; text-align: center; text-decoration: none; }
 .download:hover { background: #d6c3ff; }
+.mac-install { padding: clamp(1.05rem, 3vw, 1.65rem); margin-block-end: 1.1rem; background: #1a192d; border: 1px solid #483d60; border-radius: 1rem; }
+.mac-install .actions { max-inline-size: 34rem; margin-block: 1rem; }
+.mac-install ol { padding-inline-start: 1.35rem; }
+.mac-install li + li { margin-block-start: .45rem; }
+.install-links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
 .guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; margin-block-end: 3rem; }
 .guide-grid section { padding: clamp(1.05rem, 3vw, 1.65rem); background: #1a192d; border: 1px solid #483d60; border-radius: 1rem; }
 h2 { font-size: 1.15rem; line-height: 1.4; margin-block-start: 0; }

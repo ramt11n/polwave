@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 · Mac download preview
+
+- Apple Silicon and Intel DMGs with bilingual first-open instructions.
+- The project site explains Mac processor selection and the one-time approval macOS may request.
+
 ## 0.3.1 · Mac source installation
 
 - Apple Silicon and Intel Mac installers use single-architecture bundles and smaller compressed disk images.

@@ -4,18 +4,24 @@
 
 ## macOS 13 and later
 
+### Install the Mac preview
+
+1. Open **Apple menu → About This Mac**. Download the [Apple Silicon DMG](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-AppleSilicon-Preview.dmg) for an Apple M-series chip, or the [Intel DMG](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-Intel-Preview.dmg) for an Intel processor.
+2. Open the DMG, drag Polwave to **Applications**, and open the copy in **Applications**.
+3. This preview is unnotarized. If macOS says it can’t verify Polwave, and you trust the official download, dismiss the warning. Go to **System Settings → Privacy & Security**, choose **Open Anyway**, and follow the confirmation prompt. If the helper installer shows the same warning, repeat the approval for that installer. A managed Mac may require an administrator’s help. If macOS reports damage or malware, stop the installation. [Apple’s first-open guidance](https://support.apple.com/en-us/102445) · [Preview checksums](https://github.com/ramt11n/polwave/releases/download/v0.3.2/SHA256SUMS-macOS-Preview.txt)
+
 ### Install from source
 
 1. Install Node.js 22.12 or later and Apple Command Line Tools. To install Apple’s free tools, run `xcode-select --install` in Terminal and follow the system prompt. [Node.js downloads](https://nodejs.org/en/download) · [Apple Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/)
 2. Quit Polwave if it’s already running. In Terminal, run the following from a folder where you can create a checkout.
 
    ```sh
-   git clone --depth 1 --branch v0.3.1 https://github.com/ramt11n/polwave.git
+   git clone --depth 1 --branch v0.3.2 https://github.com/ramt11n/polwave.git
    cd polwave
    bash tools/install-mac.sh
    ```
 
-   You can also download and unpack the [0.3.1 source ZIP](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.1.zip), open Terminal in the extracted folder, and run `bash tools/install-mac.sh` there. The build downloads Electron and can take several minutes. It installs to `~/Applications` for a new installation or reuses the existing writable standard Applications location. It keeps settings outside the app. For downloads blocked with “Apple could not verify Polwave,” build locally from source. The older 0.3.0 DMG uses a development signature. [Apple’s app-opening guidance](https://support.apple.com/en-us/102445)
+   You can also download and unpack the [0.3.2 source ZIP](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.2.zip), open Terminal in the extracted folder, and run `bash tools/install-mac.sh` there. The build downloads Electron and can take several minutes. It installs to `~/Applications` for a new installation or reuses the existing writable standard Applications location. It keeps settings outside the app.
 
 ### Start sharing
 

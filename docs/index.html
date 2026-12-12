@@ -48,13 +48,32 @@
         <h1>VPN sharing <span>for your devices</span></h1>
         <p>Use your Mac’s existing VPN on a smart TV, PlayStation 5, Xbox, or another device on the same Wi-Fi. Polwave is free and open source, with setup guides in English and Persian.</p>
         <div class="actions">
-          <a class="download" href="https://github.com/ramt11n/polwave/blob/main/docs/setup.md#macos-13-and-later">Install on macOS</a>
+          <a class="download" href="#mac-download">Download for macOS</a>
           <a class="download" href="https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe">Download for Windows</a>
         </div>
-        <p class="note"><strong>macOS installation builds from GitHub source.</strong> It uses Terminal, Node.js, and Apple Command Line Tools. The older Mac DMG can be blocked by Gatekeeper.</p>
         <p class="note"><strong>Windows 10 and 11 x64</strong> checks the PC’s VPN route, public IP, and connection speed. Built-in Windows sharing is planned.</p>
       </div>
       <img class="preview" src="images/connection.png" width="1400" height="1000" alt="Example Polwave session with a TV enabled and an Xbox paused">
+    </section>
+    <section class="mac-install" id="mac-download" aria-labelledby="mac-install-title">
+      <h2 id="mac-install-title">Install Polwave on a Mac</h2>
+      <p>Choose your Mac in <strong>Apple menu → About This Mac</strong>. A <strong>Chip</strong> entry with Apple M‑series means Apple Silicon. An Intel <strong>Processor</strong> means Intel. Requires macOS 13 or later.</p>
+      <p class="note">Apple hasn’t notarized this preview. macOS may ask you to approve Polwave the first time you open it.</p>
+      <div class="actions">
+        <a class="download" href="https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-AppleSilicon-Preview.dmg">Download for Apple Silicon</a>
+        <a class="download" href="https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-Intel-Preview.dmg">Download for Intel</a>
+      </div>
+      <ol>
+        <li>Open the DMG, drag <strong>Polwave</strong> to <strong>Applications</strong>, then open it from there.</li>
+        <li>If macOS says it can’t verify Polwave and you trust this download, dismiss the message. Open <strong>System Settings → Privacy &amp; Security</strong>, choose <strong>Open Anyway</strong>, and follow Apple’s confirmation prompt.</li>
+        <li>In Polwave, go to <strong>Settings → Network helper → Install helper</strong>. Installation requires a Mac administrator.</li>
+      </ol>
+      <p class="note">If <strong>Open Anyway</strong> is unavailable, use the source installation guide or check with your Mac administrator.</p>
+      <nav class="install-links" aria-label="Mac installation help">
+        <a href="https://github.com/ramt11n/polwave/blob/main/docs/setup.md#macos-13-and-later">Full Mac guide and source install</a>
+        <a href="https://support.apple.com/en-us/102445">Apple’s first-open guidance</a>
+        <a href="https://github.com/ramt11n/polwave/releases/download/v0.3.2/SHA256SUMS-macOS-Preview.txt">SHA-256 checksums</a>
+      </nav>
     </section>
     <div class="guide-grid">
       <section>

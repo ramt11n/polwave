@@ -20,9 +20,8 @@
 
 | فایل | کاربرد |
 | --- | --- |
-| **[نصب روی مک از کد منبع](docs/setup.fa.md)** | اشتراک وی‌پی‌ان مک با چند دستگاه. نصب‌کننده با ترمینال، Node.js و ابزارهای خط فرمان اپل برنامه را روی مک خودت می‌سازد. |
+| **[دانلود و نصب روی مک](https://ramt11n.github.io/polwave/fa/#mac-download)** | نسخهٔ آزمایشی DMG برای اپل سیلیکون و اینتل با macOS ۱۳ به بالا. ممکن است اولین اجرا به تأیید کاربر نیاز داشته باشد. [نصب از کد منبع](docs/setup.fa.md) هم در دسترس است. |
 | **[دانلود برای ویندوز ۶۴ بیتی](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe)** | بررسی اتصال، آزمایش سرعت و میان‌بر تنظیمات هات‌اسپات. |
-| [نسخه‌ها در گیت‌هاب](https://github.com/ramt11n/polwave/releases) · [هش SHA-256](https://github.com/ramt11n/polwave/releases/latest/download/SHA256SUMS.txt) | فایل DMG قبلی مک نسخهٔ آزمایشی است و ممکن است Gatekeeper جلوی باز شدن آن را بگیرد. |
 
 ### راه‌اندازی سریع روی مک
 
