@@ -1,5 +1,7 @@
 const https = require('node:https');
 const { isIP } = require('node:net');
+const { promises: dns } = require('node:dns');
+const { publicIPv4 } = require('./network.cjs');
 const { performance } = require('node:perf_hooks');
 
 function request(url, { method = 'GET', body, limit = 16384, collect = false, timeoutMs = 12000 } = {}) {
@@ -35,8 +37,9 @@ function request(url, { method = 'GET', body, limit = 16384, collect = false, ti
   });
 }
 
-async function publicIP() {
-  const result = await request('https://ipinfo.io/json', { collect: true });
+async function publicIP(address = null) {
+  if (address && !publicIPv4(address)) throw new Error('Public endpoint unavailable');
+  const result = await request('https://ipinfo.io/' + (address ? address + '/' : '') + 'json', { collect: true });
   const value = JSON.parse(result.text);
   if (isIP(value.ip) !== 4) throw new Error('Public IPv4 unavailable');
   const label = key => typeof value[key] === 'string' ? value[key].slice(0, 100) : '';
@@ -60,4 +63,20 @@ async function speed() {
   };
 }
 
-module.exports = { publicIP, speed };
+async function connectivity(servers) {
+  const resolver = new dns.Resolver({ timeout: 1800, tries: 1 });
+  if (servers.length) resolver.setServers(servers);
+  const dnsReachable = resolver.resolve4('example.com').then(values => values.length > 0).catch(() => false);
+  const checks = await Promise.all(['https://example.com/', 'https://www.apple.com/library/test/success.html'].map(async url => {
+    try {
+      await request(url, { method: 'HEAD', timeoutMs: 6500 });
+      return 'passed';
+    } catch (error) {
+      const code = error.code || error.cause?.code || '';
+      return /CERT|TLS|SELF_SIGNED/.test(code) ? 'certificate' : 'failed';
+    }
+  }));
+  return { dns: await dnsReachable, https: checks };
+}
+
+module.exports = { publicIP, speed, connectivity };

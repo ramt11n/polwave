@@ -59,6 +59,51 @@ function validateDevice(input, lan) {
   return { ip, dns1, dns2, subnet };
 }
 
+function validateDevices(input, lan) {
+  if (!Array.isArray(input) || input.length > 16) return { error: 'invalidDevice' };
+  const clients = [];
+  const addresses = new Set();
+  for (const device of input) {
+    const checked = validateDevice(device, lan);
+    if (checked.error) return checked;
+    if (typeof device.enabled !== 'boolean') return { error: 'invalidDevice' };
+    if (addresses.has(checked.ip)) return { error: 'duplicateDevice' };
+    addresses.add(checked.ip);
+    clients.push({ ip: checked.ip, dns1: checked.dns1, dns2: checked.dns2, enabled: device.enabled });
+  }
+  return { clients };
+}
+
+function publicIPv4(address) {
+  const value = numberOf(address);
+  if (!unicast(value)) return false;
+  const first = value >>> 24;
+  const second = (value >>> 16) & 255;
+  const third = (value >>> 8) & 255;
+  return first !== 10 && !(first === 100 && second >= 64 && second <= 127)
+    && !(first === 172 && second >= 16 && second <= 31)
+    && !(first === 192 && (second === 168 || (second === 0 && (third === 0 || third === 2))))
+    && !(first === 198 && (second === 18 || second === 19 || (second === 51 && third === 100)))
+    && !(first === 203 && second === 0 && third === 113);
+}
+
+function vpnServices(output) {
+  return [...output.matchAll(/^\s*\*?\s*\(Connected\)\s+([0-9A-Fa-f-]{36})\s+[^"\n]+"([^"\n]{1,120})"\s*\[([^\]\n]+)\]\s*$/gm)]
+    .slice(0, 8).map(([, id, name, kind]) => ({ id, name, kind }));
+}
+
+function serviceDetails(output) {
+  const remote = output.match(/^\s*RemoteAddress\s*:\s*([0-9.]+)\s*$/m)?.[1];
+  const interfaces = [...output.matchAll(/^\s*InterfaceName\s*:\s*(\w+)\s*$/gm)]
+    .map(match => match[1]).filter(name => tunnelName.test(name));
+  return { interfaces, serverIP: publicIPv4(remote) ? remote : null };
+}
+
+function nameservers(output) {
+  return [...new Set([...output.matchAll(/^\s*nameserver\[\d+\]\s*:\s*([0-9.]+)\s*$/gm)]
+    .map(match => match[1]).filter(address => unicast(numberOf(address))))].slice(0, 12);
+}
+
 function routeFields(output) {
   const fields = Object.fromEntries([...output.matchAll(/^\s*(interface|gateway|destination):\s+(\S+)/gm)]
     .map(match => [match[1], match[2]]));
@@ -83,9 +128,12 @@ const route = (destination, scope) => command('/sbin/route',
 async function inspectMac(run = command, interfaces = os.networkInterfaces()) {
   const lookup = (dest, scope) => run('/sbin/route', ['-n', 'get', ...(scope ? ['-ifscope', scope] : []), dest])
     .then(routeFields).catch(() => ({}));
-  const [hardware, forwarding, ...routes] = await Promise.all([
+  const [hardware, forwarding, services, dns, sharing, ...routes] = await Promise.all([
     run('/usr/sbin/networksetup', ['-listallhardwareports']).catch(() => ''),
     run('/usr/sbin/sysctl', ['-n', 'net.inet.ip.forwarding']).catch(() => ''),
+    run('/usr/sbin/scutil', ['--nc', 'list']).catch(() => ''),
+    run('/usr/sbin/scutil', ['--dns']).catch(() => ''),
+    run('/usr/libexec/PlistBuddy', ['-c', 'Print :NAT:Enabled', '/Library/Preferences/SystemConfiguration/com.apple.nat.plist']).catch(() => ''),
     ...probeDestinations.map(destination => lookup(destination))
   ]);
   const wifi = parseWiFiPort(hardware);
@@ -99,8 +147,20 @@ async function inspectMac(run = command, interfaces = os.networkInterfaces()) {
     .flatMap(([name, addresses]) => addresses.filter(row => row.family === 'IPv4'
       && unicast(numberOf(row.address))).map(row => ({ name, ip: row.address })));
   const selected = tunnels.find(item => routes.every(sample => sample.name === item.name));
+  const serviceList = vpnServices(services);
+  const known = await Promise.all(serviceList.map(async service => {
+    const details = await run('/usr/sbin/scutil', ['--nc', 'status', service.id]).then(serviceDetails).catch(() => ({}));
+    return { ...service, ...details };
+  }));
+  const mapped = selected && known.filter(service => service.interfaces?.includes(selected.name));
+  const provider = mapped?.length === 1 ? { name: mapped[0].name, serverIP: mapped[0].serverIP, confirmed: true }
+    : known.length === 1 ? { name: known[0].name, serverIP: null, confirmed: false } : null;
+  const candidateDns = selected ? await Promise.all(nameservers(dns).map(async ip =>
+    (await lookup(ip)).name === selected.name ? ip : null)) : [];
   return {
-    platform: 'mac', lan, tunnels, forwarding: forwarding === '1', route: rootRoute.name || null, tunnel: selected || null,
+    platform: 'mac', lan, tunnels, provider, dns: candidateDns.filter(Boolean),
+    appleSharing: /^(true|1)$/i.test(sharing) ? 'enabled' : /^(false|0)$/i.test(sharing) ? 'disabled' : 'unknown',
+    forwarding: forwarding === '1', route: rootRoute.name || null, tunnel: selected || null,
     split: !selected && routes.some(sample => tunnelName.test(sample.name || '')),
     ipv6: Boolean(wifi && interfaces[wifi]?.some(row => row.family === 'IPv6' && !/^fe[89ab]/i.test(row.address)))
   };
@@ -148,5 +208,5 @@ async function inspect() {
   return { platform: 'other', lan: null, route: null, tunnels: [], tunnel: null, split: false, ipv6: null };
 }
 
-module.exports = { numberOf, asciiDigits, subnetOf, validateDevice, routeFields, parseWiFiPort, inspectMac, parseWindows,
+module.exports = { numberOf, publicIPv4, asciiDigits, subnetOf, validateDevice, validateDevices, vpnServices, serviceDetails, nameservers, routeFields, parseWiFiPort, inspectMac, parseWindows,
   inspect, command, route, tunnelName };

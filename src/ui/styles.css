@@ -273,3 +273,15 @@ legend { color: var(--text); padding: 0 0 7px; font-weight: 720; }
 .donation-card img { inline-size: 100%; block-size: auto; max-inline-size: 180px; border-radius: 9px; }
 .donation-card h3 { margin: 0; }
 @media (max-width: 610px) { .donation-card { grid-template-columns: 1fr; } }
+.button.power { min-height: 54px; min-inline-size: 182px; font-size: 15px; padding-inline: 20px; }
+.device-list { margin: .7rem 0; padding: 0; list-style: none; }
+.device-list li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: .75rem; border-block-end: 1px solid var(--stroke); padding-block: .6rem; }
+.device-list li strong, .device-list li > div:first-child > span { display: block; }
+.device-list li > div:first-child > span { color: var(--muted); font-size: 12px; }
+.device-list .button { min-height: 33px; }
+.device-list .button[aria-pressed=true] { border-color: #467365; color: var(--mint); background: #172923; }
+.inline-option { display: flex; align-items: center; gap: .5rem; font-size: 12px; }
+.inline-option input { accent-color: var(--accent); }
+.route-node { max-inline-size: 100%; }
+.node-detail { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }

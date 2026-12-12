@@ -18,23 +18,23 @@
 
 # Polwave
 
-Share your Mac’s existing VPN with an Xbox, PlayStation, or TV on the same Wi-Fi. Polwave finds the Mac’s route, shows the network settings to enter on your device, and lets you compare the public IPv4 on both devices.
+Share your Mac’s existing VPN with an Xbox, PlayStation, TV, or other devices on the same Wi-Fi. Polwave finds the Mac’s route, shows the network settings to enter on your device, and lets you compare the public IPv4 on both devices.
 
 ## Download Polwave
 
 | Download | What it does |
 | --- | --- |
-| **[macOS Universal DMG](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-macOS-Universal.dmg)** | One-device IPv4 gateway. macOS 13+, Apple Silicon and Intel build. |
+| **[macOS Universal DMG](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-macOS-Universal.dmg)** | Multi-device IPv4 gateway. macOS 13+, Apple Silicon and Intel build. |
 | **[Windows x64 installer](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe)** | Route and speed diagnostics, plus a shortcut to Windows Mobile hotspot settings. Windows 10/11 x64. |
 | [Release notes and all files](https://github.com/ramt11n/polwave/releases/latest) · [SHA-256 checksums](https://github.com/ramt11n/polwave/releases/latest/download/SHA256SUMS.txt) | Preview builds. See the [installation notes](docs/setup.md) for signing and support details. |
 
 ### Get a console online
 
 1. Install Polwave and its network helper on the Mac. Connect your VPN, and put the Mac and console on the same Wi-Fi.
-2. Select **Set up a device** in Polwave. Enter the console’s current IPv4 and make a note of its existing IP and DNS settings.
-3. Start sharing, apply the values shown on the console, and choose **Verify**. Run the console’s multiplayer test separately.
+2. Select **Set up a device** or **Add device**. Enter each device’s current IPv4 and make a note of its existing IP and DNS settings.
+3. Press **Start sharing**. Open **Setup values** for each device and apply the values shown. Use **Verify** to compare exit addresses. Press **Stop sharing** to end the session.
 
-[Full macOS and Windows setup guide](docs/setup.md) · [راهنمای نصب و راه‌اندازی فارسی](docs/setup.fa.md)
+[Full macOS and Windows setup guide](docs/setup.md) · [Smart TV and VPN troubleshooting](docs/connection-checks.md) · [راهنمای نصب و راه‌اندازی فارسی](docs/setup.fa.md)
 
 [![Polwave connection dashboard with a VPN, Mac, and receiving device](docs/images/connection.png)](docs/images/connection.png)
 

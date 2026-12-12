@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 · Device control and connection checks
+
+- Large Start and Stop controls, saved device list, and individual pause, edit, and removal.
+- macOS helper version 2 with per-device NAT and authenticated live reconfiguration.
+- Local Wi-Fi, laptop DNS and HTTPS, forwarding status, and guarded repair for unused forwarding.
+- VPN service name matched against the active route where macOS reports it, with an approximate public exit region and optional server lookup.
+
 ## 0.2.0 · GitHub preview
 
 - Public bilingual repository, animated covers, and versioned GitHub installers.

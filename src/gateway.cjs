@@ -1,9 +1,11 @@
 const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
-const { command, inspect, route, validateDevice } = require('./network.cjs');
+const net = require('node:net');
+const { command, inspect, route, validateDevices } = require('./network.cjs');
 
 const helper = '/Library/PrivilegedHelperTools/app.polwave.gateway';
 const statusFile = '/private/var/run/polwave/status.json';
+const controlPath = '/private/var/run/polwave/control.sock';
 const script = `on run argv
     set cmd to quoted form of "/Library/PrivilegedHelperTools/app.polwave.gateway"
     repeat with itemValue in argv
@@ -15,7 +17,8 @@ end run`;
 const resultCodes = new Set([
   'invalidDevice', 'noLan', 'outsideSubnet', 'reservedAddress', 'permissionDenied', 'systemError',
   'leaseEnded', 'routeChanged', 'forwardingInUse', 'firewallUnavailable', 'firewallInUse',
-  'ruleRejected', 'tokenUnavailable', 'recoveryRequired', 'sessionBusy'
+  'ruleRejected', 'tokenUnavailable', 'recoveryRequired', 'sessionBusy', 'dnsOutsideTunnel',
+  'noEnabledDevices', 'duplicateDevice', 'externalSharingActive', 'duplicateAddress'
 ]);
 
 const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -29,13 +32,14 @@ const errorResult = error => {
 
 let lease;
 let starting = false;
+let changing = false;
 
 async function isInstalled() {
   if (process.platform !== 'darwin') return false;
   try {
     const found = await fs.lstat(helper);
     if (!found.isFile() || found.uid !== 0 || (found.mode & 0o022) !== 0) return false;
-    return (await command(helper, ['version'])) === '1';
+    return (await command(helper, ['version'])) === '2';
   } catch {
     return false;
   }
@@ -85,11 +89,9 @@ async function start(input) {
       return { error: 'routeChanged' };
     }
     if (network.forwarding) return { error: 'forwardingInUse' };
-    const config = validateDevice(input, network.lan);
+    const config = await checkClients(input?.devices, network);
     if (config.error) return config;
-    const dns = [config.dns1, config.dns2].filter(Boolean);
-    const routes = await Promise.all(dns.map(address => route(address)));
-    if (routes.some(sample => sample.name !== network.tunnel.name)) return { error: 'dnsOutsideTunnel' };
+    if (!config.clients.some(client => client.enabled)) return { error: 'noEnabledDevices' };
 
     const child = spawn('/bin/cat', [], { stdio: ['pipe', 'ignore', 'ignore'] });
     child.stdin.on('error', () => {});
@@ -98,8 +100,8 @@ async function start(input) {
     if (!child.pid) { child.stdin.destroy(); return { error: 'systemError' }; }
     lease = child;
     let finished;
-    elevated(['serve', String(child.pid), network.lan.name, network.lan.ip, config.ip,
-      network.tunnel.name, ...dns]).then(result => {
+    elevated(['serve', String(child.pid), network.lan.name, network.lan.ip,
+      network.tunnel.name, JSON.stringify(config.clients)]).then(result => {
       finished = result;
       if (lease === child) endLease();
     });
@@ -121,6 +123,66 @@ async function start(input) {
   }
 }
 
+async function checkClients(input, network) {
+  const config = validateDevices(input, network.lan);
+  if (config.error) return config;
+  const dns = [...new Set(config.clients.filter(client => client.enabled).flatMap(client =>
+    [client.dns1, client.dns2].filter(Boolean)))];
+  const routes = await Promise.all(dns.map(address => route(address)));
+  if (routes.some(sample => sample.name !== network.tunnel.name)) return { error: 'dnsOutsideTunnel' };
+  return config;
+}
+
+function control(clients) {
+  return new Promise(resolve => {
+    const socket = net.createConnection(controlPath);
+    let response = '';
+    socket.setEncoding('utf8');
+    socket.setTimeout(18000);
+    socket.on('connect', () => socket.write(JSON.stringify(clients) + '\n'));
+    socket.on('data', chunk => {
+      response += chunk;
+      if (response.length > 1024) socket.destroy(new Error('Invalid response'));
+    });
+    socket.on('timeout', () => socket.destroy(new Error('Control timeout')));
+    socket.on('error', () => resolve(null));
+    socket.on('end', () => {
+      try { resolve(JSON.parse(response)); }
+      catch { resolve(null); }
+    });
+    socket.on('close', () => resolve(null));
+  });
+}
+
+async function reconfigure(input) {
+  if (starting || changing || !lease) return { error: 'sessionBusy' };
+  changing = true;
+  try {
+    const current = await status();
+    if (current.phase !== 'running' || !current.owned) return { error: 'sessionBusy' };
+    const network = await inspect();
+    if (!network.tunnel || !network.lan) return { error: 'routeChanged' };
+    const config = await checkClients(input, network);
+    if (config.error) return config;
+    const result = await control(config.clients);
+    if (!result) {
+      endLease();
+      return { error: 'recoveryRequired' };
+    }
+    return result.status === 'ok' ? { ok: true } : {
+      error: resultCodes.has(result.error) ? result.error : 'invalidDevice'
+    };
+  } catch {
+    return { error: 'systemError' };
+  } finally { changing = false; }
+}
+
+async function prepare() {
+  if (!await isInstalled()) return { error: 'helperMissing' };
+  if (starting || changing || lease) return { error: 'sessionBusy' };
+  return elevated(['prepare']);
+}
+
 async function stop() {
   if (!lease) return { error: 'sessionBusy' };
   endLease();
@@ -140,4 +202,4 @@ async function recover() {
   return elevated(['recover']);
 }
 
-module.exports = { status, start, stop, recover, endLease, busy: () => starting || Boolean(lease) };
+module.exports = { status, start, stop, recover, reconfigure, prepare, endLease, busy: () => starting || changing || Boolean(lease) };

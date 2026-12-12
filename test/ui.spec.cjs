@@ -6,7 +6,7 @@ const { validateDevice } = require('../src/network.cjs');
 const { routes } = require('../src/community.cjs');
 
 const appURL = pathToFileURL(path.resolve('src/ui/index.html')).href;
-const network = { platform: 'mac', lan: { name: 'en0', ip: '192.168.10.8', mask: '255.255.255.0',
+const network = { platform: 'mac', provider: { name: 'Shadowrocket', confirmed: true, serverIP: null }, lan: { name: 'en0', ip: '192.168.10.8', mask: '255.255.255.0',
   router: '192.168.10.1' }, tunnel: { name: 'utun4', ip: '198.18.0.1' }, route: 'utun4',
   tunnels: [{ name: 'utun4', ip: '198.18.0.1' }], split: false, ipv6: true };
 const ipAnswer = { ip: '203.0.113.8', city: 'Amsterdam', region: '', country: 'NL',
@@ -31,11 +31,23 @@ async function open(page, options = {}) {
       updateCheck: async () => ({ ...window.fixtureUpdate, phase: 'current' }),
       updatePreference: async enabled => { window.fixtureUpdate = { ...window.fixtureUpdate, enabled }; return window.fixtureUpdate; },
       onUpdate: callback => { window.publishUpdate = callback; },
-      start: async () => {
+      start: async input => {
+        window.lastStart = input;
         if (window.simulatedStartError) return { error: window.simulatedStartError };
         window.simulatedStatus = { phase: 'running', available: true, owned: true, revision: 'fixture' };
         return { ok: true, revision: 'fixture' };
       },
+      reconfigure: async clients => { window.lastConfiguration = clients; return { ok: true }; },
+      prepareMac: async () => {
+        window.simulatedNetwork.forwarding = false;
+        return { ok: true };
+      },
+      connectivity: async () => ({ dns: true, https: ['passed', 'certificate'] }),
+      deviceTestStart: async input => {
+        window.deviceTest = { device: input.ip, url: 'http://192.168.10.8:4545/polwave-fixture', passed: false };
+        return window.deviceTest;
+      },
+      deviceTestStatus: async () => window.deviceTest,
       stop: async () => { window.simulatedStatus = { phase: 'idle', available: true }; return { ok: true }; },
       recover: async () => { window.simulatedStatus = { phase: 'idle', available: true }; return { ok: true }; },
       install: async () => { window.simulatedStatus.available = true; return { ok: true }; },
@@ -85,7 +97,7 @@ test('device wizard validates, starts, compares both outcomes and stops', async 
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('Sharing · IPv4 exits match', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Stop sharing' }).click();
-  await expect(page.getByRole('button', { name: 'Continue setup' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start sharing', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Stop sharing' })).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
@@ -217,4 +229,48 @@ test('settings expose the installed version, update preference, download progres
   await page.evaluate(() => window.publishUpdate({ ...window.fixtureUpdate, phase: 'error' }));
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(page.getByText(/update could not be completed/)).toBeVisible();
+});
+
+test('the main power control starts all saved devices and applying one change leaves the other enabled', async ({ page }) => {
+  await open(page);
+  await reachInstructions(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Add device', exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Smart TV' }).check();
+  await dialog.getByLabel('Device name (optional)').fill('Living room TV');
+  await dialog.getByLabel('Device IPv4', { exact: true }).fill('192.168.10.27');
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(dialog.getByText(/TV shows a certificate warning/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Test device on Wi-Fi' }).click();
+  await expect(dialog.getByText('http://192.168.10.8:4545/polwave-fixture')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'Start sharing', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.lastStart.devices.map(device => device.ip))).toEqual(['192.168.10.26', '192.168.10.27']);
+  const xbox = page.getByRole('listitem').filter({ hasText: '192.168.10.26' });
+  await xbox.getByRole('button', { name: 'Enabled', exact: true }).click();
+  await expect(xbox.getByRole('button', { name: 'Paused' })).toBeVisible();
+  expect(await page.evaluate(() => window.lastConfiguration.map(device => device.enabled))).toEqual([false, true]);
+
+  page.once('dialog', confirm => confirm.accept());
+  await xbox.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(xbox).toHaveCount(0);
+  expect(await page.evaluate(() => window.lastConfiguration.map(device => device.ip))).toEqual(['192.168.10.27']);
+  await page.getByRole('button', { name: 'Stop sharing' }).click();
+  await page.reload();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Living room TV' })).toBeVisible();
+});
+
+test('diagnostics show the VPN identity, separate TLS from DNS, and clear the guarded forwarding conflict', async ({ page }) => {
+  await open(page, { network: { ...network, forwarding: true } });
+  await expect(page.getByText('Shadowrocket', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Laptop sharing status' })).toBeVisible();
+  await page.getByRole('button', { name: 'Check DNS and HTTPS' }).click();
+  await expect(page.getByText('The laptop could not validate a site certificate.', { exact: false })).toBeVisible();
+  page.once('dialog', confirm => confirm.accept());
+  await page.getByRole('button', { name: 'Turn off unused forwarding' }).click();
+  await expect(page.getByRole('button', { name: 'Turn off unused forwarding' })).toHaveCount(0);
 });

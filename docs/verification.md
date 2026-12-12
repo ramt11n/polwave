@@ -12,7 +12,8 @@
 | External VPN client with a routable IPv4 tunnel | Candidate for macOS sharing. The original Shadowrocket and Xbox manual result informed the app. Route detection can succeed before a particular VPN is proven to forward another device's traffic. |
 | ExpressVPN, PIA, Windscribe, WireGuard, OpenVPN and other virtual adapters | Provider qualification pending. No installer imports third-party VPN credentials or configurations. |
 | Proxy-only, app-only tunnel, DNS-only, gaming-specific adapters, selective routing | Not implemented as sharing engines. Provider-specific routing tests are required before listing any as supported. |
-| Mac Ethernet, Mac hotspot, multi-device sessions | Pending. |
+| Multi-device sessions | Implemented for up to 16 saved devices. PF parser, membership changes and rollback cases passed in automated checks. Physical multi-device forwarding is pending. |
+| Mac Ethernet and Mac hotspot | Pending. |
 | Xbox, PlayStation, TV, other manually configurable device | Guided instructions in English and Persian. Real Polwave sessions with each device are pending. |
 
 [Electron supported platforms](https://github.com/electron/electron#platform-support)
@@ -59,3 +60,10 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 - All 14 offline donation images decoded to the corresponding owner-published Plivvi Trust Wallet destination. No transaction was attempted.
 - Desktop renderer tests covered the update version and preference controls, progress and installation states, and switching, copying, and opening donation routes using fixtures.
 - A silent upgrade on a physical Windows machine is pending. The 0.2.0 release uses the tested NSIS packaging path and validated update arguments.
+
+## 0.3.0 gateway and TV diagnostics
+
+- Live route inspection on the development Mac matched the connected Shadowrocket network service to the active tunnel. The service reported a synthetic endpoint, so only its public exit region is eligible for display.
+- Multi-device PF rules passed the host’s no-action parser. Swift tests exercised two-device NAT, per-device pause, source-specific state invalidation, retained rules for the other receiver, and safe refusal to alter competing NAT.
+- Browser tests cover the prominent Start and Stop controls, saving two different devices, live pause and removal, UI persistence, the TV Wi-Fi test, and the laptop TLS/forwarding displays. The HTTP probe accepts only the designated device address, method, and path.
+- Physical traffic forwarding on the TV, live ExpressVPN Lightway/WireGuard/OpenVPN forwarding, and multiplayer and leak behavior remain pending. A provider displayed by macOS does not establish that it accepts forwarded traffic.

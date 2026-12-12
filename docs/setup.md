@@ -6,9 +6,9 @@
 
 1. Download the [Universal DMG](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-macOS-Universal.dmg). Open it and drag Polwave to **Applications**.
 2. In Polwave, open **Settings → Network helper → Install helper** and follow macOS Installer. Return to Polwave and refresh.
-3. Connect an existing VPN with an IPv4 tunnel. Put the console and Mac on the same Wi-Fi. Use a regular Wi-Fi network that lets devices communicate with each other.
-4. Choose **Set up a device**. Enter the IPv4 already assigned to the console. Write down its existing IP and DNS settings. If your router supports reservations, reserving the address keeps it stable.
-5. Choose **Start sharing** and follow the macOS administrator prompt. Apply the IPv4, mask, gateway, and DNS shown in Polwave.
+3. Connect an existing VPN with an IPv4 tunnel. Put the receiving devices and Mac on the same Wi-Fi. Use a regular Wi-Fi network that lets devices communicate with each other.
+4. Choose **Set up a device** or **Add device**. Enter the IPv4 already assigned to the device. Write down its existing IP and DNS settings. If your router supports reservations, reserving the address keeps it stable.
+5. Choose **Start sharing** and follow the macOS administrator prompt. Open **Setup values** for each device and apply its IPv4, mask, gateway, and DNS.
 6. In **Verify**, check the Mac’s public IPv4. Open `ipinfo.io` on your device, enter the device’s reported IPv4, and compare. Then run the console’s network and multiplayer tests. On devices without a browser, the public IPv4 check remains pending.
 7. Choose **Stop sharing** before restoring the device’s original IP and DNS settings. If both were Automatic, select Automatic again.
 
@@ -18,13 +18,17 @@
 | PlayStation 5 | Settings → Network → Settings → Set Up Internet Connection. Highlight your network, press Options, and open Advanced Settings. |
 | TV and other devices | Open the current Wi-Fi network’s settings and choose manual IPv4 and DNS. Labels vary by model. |
 
+The device list supports pause, edit, and remove while sharing. Pausing a device interrupts its forwarded IPv4 traffic. To give it its normal connection back, restore its original gateway and DNS settings.
+
+For a TV, use **Test device on Wi-Fi** in **Setup values** to see whether it can reach the Mac. If the browser shows a certificate warning, check the TV’s automatic date and time and run the laptop’s DNS and HTTPS checks. [Full connection checklist](connection-checks.md)
+
 ## Windows 10 and 11 x64
 
 Download the [Windows installer](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe), run it, and choose a language and installation location. Polwave opens to your connection snapshot. Use **Diagnostics** for route, public IPv4, and speed checks. **Settings → Open Mobile hotspot** opens Windows’ hotspot controls for a separate Wi‑Fi network. If Windows offers your VPN as a source, verify the connected device’s exit address. Polwave’s same-Wi-Fi gateway is available on macOS.
 
 ## Updates and current build trust
 
-Polwave checks GitHub by default. When an authenticated update is available, the app downloads it, waits for sharing to stop, and updates and reopens the existing installation. Files and preferences remain in place. **Settings → App updates** shows the installed version and controls automatic updates.
+Polwave checks GitHub by default. After updating from 0.2.x to 0.3.x on macOS, install the new network helper inside the app once. When an authenticated update is available, the app downloads it, waits for sharing to stop, and updates and reopens the existing installation. Files and preferences remain in place. **Settings → App updates** shows the installed version and controls automatic updates.
 
 The macOS preview uses ad-hoc code signing and the Windows installer has no Authenticode signature. GitHub downloads can trigger operating-system trust prompts. Check the [release SHA-256 file](https://github.com/ramt11n/polwave/releases/latest/download/SHA256SUMS.txt) against the downloaded file. For a managed installation, use an approved package from your administrator. [Apple’s app-opening guidance](https://support.apple.com/en-us/102445) · [Update trust and release documentation](releases.md)
 

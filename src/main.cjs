@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const network = require('./network.cjs');
 const diagnostics = require('./diagnostics.cjs');
 const gateway = require('./gateway.cjs');
+const { createDeviceCheck } = require('./device-check.cjs');
 const { createUpdater } = require('./updater.cjs');
 const community = require('./community.cjs');
 
@@ -38,10 +39,12 @@ async function uiResource(request) {
 let window;
 let exitProbe = false;
 let speedProbe = false;
+let connectionProbe = false;
+const deviceCheck = createDeviceCheck();
 const updates = createUpdater({
   app,
   safeToInstall: async () => {
-    if (gateway.busy() || exitProbe || speedProbe) return false;
+    if (gateway.busy() || exitProbe || speedProbe || connectionProbe) return false;
     return (await gateway.status()).phase !== 'running' && !gateway.busy();
   },
   publish: state => { if (window && !window.isDestroyed()) window.webContents.send('polwave:updates', state); }
@@ -99,6 +102,28 @@ register('openReleases', async () => {
   return { ok: true };
 });
 register('stop', gateway.stop);
+register('reconfigure', gateway.reconfigure);
+register('prepareMac', gateway.prepare);
+register('openMacSharing', async () => {
+  if (process.platform !== 'darwin') return { error: 'unsupported' };
+  await shell.openExternal('x-apple.systempreferences:com.apple.Sharing-Settings.extension');
+  return { ok: true };
+});
+register('connectivity', async () => {
+  if (connectionProbe) return { error: 'testBusy' };
+  connectionProbe = true;
+  try {
+    const snapshot = await network.inspect();
+    return await diagnostics.connectivity(snapshot.dns?.slice(0, 2) ?? []);
+  } finally { connectionProbe = false; }
+});
+register('deviceTestStart', async input => {
+  const snapshot = await network.inspect();
+  const candidate = network.validateDevice(input, snapshot.lan);
+  if (candidate.error) return candidate;
+  return deviceCheck.start(snapshot.lan.ip, candidate.ip);
+});
+register('deviceTestStatus', deviceCheck.status);
 register('recover', gateway.recover);
 register('copy', value => {
   if (typeof value !== 'string' || value.length > 20000) return { error: 'systemError' };
@@ -120,17 +145,21 @@ register('hotspot', async () => {
   return { ok: true };
 });
 
-register('egress', async () => {
+register('egress', async options => {
   if (exitProbe) return { error: 'testBusy' };
   exitProbe = true;
   try {
     const start = await network.inspect();
     const result = await diagnostics.publicIP();
+    const endpoint = options?.serverRegion === true && start.provider?.serverIP
+      ? await diagnostics.publicIP(start.provider.serverIP).catch(() => null) : null;
     const end = await network.inspect();
-    if (start.route !== end.route || start.tunnel?.ip !== end.tunnel?.ip || start.lan?.ip !== end.lan?.ip) {
+    if (start.route !== end.route || start.tunnel?.ip !== end.tunnel?.ip || start.lan?.ip !== end.lan?.ip
+      || (options?.serverRegion === true && start.provider?.serverIP !== end.provider?.serverIP)) {
       return { error: 'routeChanged' };
     }
-    return { ...result, route: end.route, tunnelIP: end.tunnel?.ip ?? null, localIP: end.lan?.ip ?? null };
+    return { ...result, endpoint: endpoint ? { city: endpoint.city, region: endpoint.region, country: endpoint.country } : null,
+      route: end.route, tunnelIP: end.tunnel?.ip ?? null, localIP: end.lan?.ip ?? null };
   } catch {
     return { error: 'testUnavailable' };
   } finally {
@@ -174,6 +203,6 @@ if (!app.requestSingleInstanceLock()) {
     powerMonitor.on('lock-screen', gateway.endLease);
     app.on('activate', () => { if (!window) createWindow(); });
   });
-  app.on('before-quit', () => { updates.dispose(); gateway.endLease(); });
+  app.on('before-quit', () => { updates.dispose(); deviceCheck.close(); gateway.endLease(); });
   app.on('window-all-closed', () => app.quit());
 }

@@ -99,3 +99,25 @@ test('each shipped English/Persian translation has two non-empty entries', () =>
     assert.match(values[1], /[\u0600-\u06ff]/u, key);
   }
 });
+
+test('validates multiple distinct devices and ignores disabled devices when assigning NAT', () => {
+  const { validateDevices } = require('../src/network.cjs');
+  const second = { ...valid, ip: '192.168.10.51', enabled: false };
+  assert.deepEqual(validateDevices([{ ...valid, enabled: true }, second], lan), { clients: [
+    { ...valid, enabled: true }, second
+  ] });
+  assert.equal(validateDevices([{ ...valid, enabled: true }, { ...valid, enabled: false }], lan).error, 'duplicateDevice');
+  assert.equal(validateDevices(Array(17).fill(second), lan).error, 'invalidDevice');
+});
+
+test('recognizes connected services and explicit tunnel mappings, excluding synthetic endpoints', () => {
+  const { vpnServices, serviceDetails, publicIPv4 } = require('../src/network.cjs');
+  const sample = '* (Connected) 7A388F55-016D-44A3-9CAF-1E76EE03EE99 VPN (com.liguangming.Shadowrocket) "Shadowrocket" [VPN:com.liguangming.Shadowrocket]\n' +
+    '* (Disconnected) B72E8378-434B-479F-A7F6-DD524A99DB8A VPN (com.expressvpn.iosvpn) "ExpressVPN Lightway" [VPN:com.expressvpn.iosvpn]';
+  assert.deepEqual(vpnServices(sample).map(item => item.name), ['Shadowrocket']);
+  assert.deepEqual(serviceDetails('Connected\n InterfaceName : en0\n InterfaceName : utun4\n RemoteAddress : 254.1.1.1\n'),
+    { interfaces: ['utun4'], serverIP: null });
+  assert.equal(serviceDetails('RemoteAddress : 8.8.8.8').serverIP, '8.8.8.8');
+  assert.equal(publicIPv4('198.18.0.1'), false);
+  assert.equal(publicIPv4('100.64.10.3'), false);
+});

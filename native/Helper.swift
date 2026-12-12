@@ -14,7 +14,7 @@ struct Failure: Error {
 }
 
 struct Receipt: Codable {
-    let device: String
+    var devices: [String]?
     var token: String?
     var ownsRules = false
     var ownsForwarding = false
@@ -84,36 +84,141 @@ func isUnicast(_ address: String) -> Bool {
     return first > 0 && first != 127 && first < 224 && value >> 16 != 0xa9fe
 }
 
+struct Client: Codable {
+    let ip: String
+    let dns1: String
+    let dns2: String
+    let enabled: Bool
+
+    var dns: [String] { [dns1, dns2].filter { !$0.isEmpty } }
+}
+
 struct Session {
     let lease: Int32
     let lan: String
     let local: String
-    let client: String
     let tunnel: String
-    let dns: [String]
+    var clients: [Client] = []
+    private(set) var known = Set<String>()
+
+    var enabled: Set<String> { Set(clients.filter(\.enabled).map(\.ip)) }
 
     init(_ values: [String]) throws {
-        guard values.count == 6 || values.count == 7,
+        guard values.count == 5,
               let lease = Int32(values[0]), lease > 1, String(lease) == values[0],
               matches(values[1], #"\Aen[0-9]{1,6}\z"#),
-              isUnicast(values[2]), isUnicast(values[3]), values[2] != values[3],
-              matches(values[4], #"\A(utun|tun|tap|ppp)[0-9]{1,6}\z"#),
-              values.dropFirst(5).allSatisfy(isUnicast), Set(values.dropFirst(5)).count == values.count - 5
+              isUnicast(values[2]),
+              matches(values[3], #"\A(utun|tun|tap|ppp)[0-9]{1,6}\z"#)
         else { throw Failure("invalidDevice") }
         self.lease = lease
         lan = values[1]
         local = values[2]
-        client = values[3]
-        tunnel = values[4]
-        dns = Array(values.dropFirst(5))
+        tunnel = values[3]
+        try replace(Data(values[4].utf8))
+        guard !enabled.isEmpty else { throw Failure("noEnabledDevices") }
+    }
+
+    mutating func replace(_ data: Data) throws {
+        guard data.count <= 4096,
+              let decoded = try? JSONDecoder().decode([Client].self, from: data),
+              decoded.count <= 16 else { throw Failure("invalidDevice") }
+        let addresses = Set(decoded.map(\.ip))
+        guard addresses.count == decoded.count, known.union(addresses).count <= 64,
+              decoded.allSatisfy({ client in
+                  isUnicast(client.ip) && client.ip != local && isUnicast(client.dns1) &&
+                  client.dns.allSatisfy(isUnicast) && client.dns1 != client.dns2
+              }) else { throw Failure("invalidDevice") }
+        known.formUnion(addresses)
+        clients = decoded
     }
 
     func rules(subnet: String) -> String {
-        """
-        nat on \(tunnel) inet from \(client)/32 to any -> (\(tunnel))
-        block drop out quick on ! \(tunnel) inet from \(client)/32 to ! \(subnet)
+        let nat = enabled.sorted().map { "nat on \(tunnel) inet from \($0)/32 to any -> (\(tunnel))" }
+        let denied = known.subtracting(enabled).sorted().map {
+            "block drop in quick on \(lan) inet from \($0)/32 to ! \(subnet)"
+        }
+        let guarded = known.sorted().map {
+            "block drop out quick on ! \(tunnel) inet from \($0)/32 to ! \(subnet)"
+        }
+        return (nat + denied + guarded).joined(separator: "\n") + "\n"
+    }
+}
 
-        """
+final class ControlSocket {
+    private static let path = runtime + "/control.sock"
+    private let descriptor: Int32
+    private let owner: uid_t
+
+    init(owner: uid_t) throws {
+        self.owner = owner
+        descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { throw Failure("systemError") }
+        var bound = false
+        defer {
+            if !bound {
+                close(descriptor)
+                unlink(Self.path)
+            }
+        }
+        _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(Self.path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { throw Failure("systemError") }
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
+        unlink(Self.path)
+        let result = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        guard result == 0, chmod(Self.path, 0o600) == 0,
+              chown(Self.path, owner, gid_t.max) == 0, listen(descriptor, 3) == 0 else {
+            throw Failure("systemError")
+        }
+        bound = true
+    }
+
+    deinit {
+        close(descriptor)
+        unlink(Self.path)
+    }
+
+    func receive() -> (Int32, Data)? {
+        var pollDescriptor = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+        guard poll(&pollDescriptor, 1, 850) > 0 else { return nil }
+        let client = accept(descriptor, nil, nil)
+        guard client >= 0 else { return nil }
+        _ = fcntl(client, F_SETFD, FD_CLOEXEC)
+        var uid: uid_t = 0
+        var gid: gid_t = 0
+        guard getpeereid(client, &uid, &gid) == 0, uid == owner else {
+            close(client)
+            return nil
+        }
+        var timeout = timeval(tv_sec: 1, tv_usec: 0)
+        _ = setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        var bytes = [UInt8](repeating: 0, count: 4097)
+        var data = Data()
+        let deadline = Date().addingTimeInterval(1)
+        while data.count <= 4096, Date() < deadline {
+            let count = read(client, &bytes, bytes.count)
+            guard count > 0 else { break }
+            data.append(contentsOf: bytes.prefix(count))
+            if let end = data.firstIndex(of: 10), end <= 4096 {
+                return (client, data.prefix(upTo: end))
+            }
+        }
+        close(client)
+        return nil
+    }
+
+    func reply(_ descriptor: Int32, _ error: String? = nil) {
+        let object: [String: String] = error.map { ["error": $0] } ?? ["status": "ok"]
+        if let data = try? JSONEncoder().encode(object) {
+            data.withUnsafeBytes { buffer in _ = Darwin.write(descriptor, buffer.baseAddress, buffer.count) }
+        }
+        close(descriptor)
     }
 }
 
@@ -154,10 +259,10 @@ struct System {
         return row
     }
 
-    func preflight(_ session: Session) throws -> PathFingerprint {
+    func preflight(_ session: Session, checkClients: Bool = true) throws -> PathFingerprint {
         let local = try checked("/usr/sbin/ipconfig", ["getifaddr", session.lan], "routeChanged")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard local == session.local, let localNumber = number(local), let deviceNumber = number(session.client)
+        guard local == session.local, let localNumber = number(local)
         else { throw Failure("routeChanged") }
         let iface = try checked("/sbin/ifconfig", [session.lan, "inet"], "noLan")
         let components = iface.split(whereSeparator: \.isWhitespace)
@@ -168,17 +273,27 @@ struct System {
         let low = localNumber & mask
         let high = low | span
         guard span >= 3, span <= 0x3fffffff, (span & (span + 1)) == 0,
-              localNumber > low, localNumber < high,
-              deviceNumber > low, deviceNumber < high else { throw Failure("outsideSubnet") }
+              localNumber > low, localNumber < high else { throw Failure("outsideSubnet") }
 
         let scoped = try route(["-ifscope", session.lan, "default"])
         guard scoped["interface"] == session.lan, let router = scoped["gateway"], isUnicast(router),
               let routerNumber = number(router), routerNumber > low, routerNumber < high,
-              router != session.client, router != local, try route([session.client])["interface"] == session.lan
+              router != local
         else { throw Failure("reservedAddress") }
 
-        for dest in probes + session.dns {
+        if checkClients {
+            for client in session.clients {
+                guard let address = number(client.ip), address > low, address < high else { throw Failure("outsideSubnet") }
+                guard client.ip != router, try route([client.ip])["interface"] == session.lan else {
+                    throw Failure("reservedAddress")
+                }
+            }
+        }
+        for dest in probes {
             guard try route([dest])["interface"] == session.tunnel else { throw Failure("routeChanged") }
+        }
+        for dest in Set(session.clients.filter(\.enabled).flatMap(\.dns)).subtracting(probes) {
+            guard try route([dest])["interface"] == session.tunnel else { throw Failure("dnsOutsideTunnel") }
         }
         let tunnel = try checked("/sbin/ifconfig", [session.tunnel, "inet"], "routeChanged")
         let addresses = tunnel.split(whereSeparator: \.isNewline).compactMap { line -> String? in
@@ -202,6 +317,24 @@ struct System {
         let ownNat = try currentAnchorRules("-sn")
         let ownFilter = try currentAnchorRules("-sr")
         guard !hasRules(ownNat), !hasRules(ownFilter) else { throw Failure("firewallInUse") }
+    }
+
+    func prepareForwarding() throws {
+        let preference = try? command("/usr/libexec/PlistBuddy",
+            ["-c", "Print :NAT:Enabled", "/Library/Preferences/SystemConfiguration/com.apple.nat.plist"], nil)
+        if preference?.status == 0,
+           ["true", "1"].contains(preference?.output.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "") {
+            throw Failure("externalSharingActive")
+        }
+        let current = try checked(systool, ["-n", "net.inet.ip.forwarding"], "systemError")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard current == "0" || current == "1" else { throw Failure("systemError") }
+        if current == "0" { return }
+        let rules = try checked(pf, ["-a", "*", "-sn"], "firewallUnavailable")
+        guard !matches(rules, #"(?m)^\s*(nat|binat|rdr)\s"#) else {
+            throw Failure("externalSharingActive")
+        }
+        _ = try checked(systool, ["-w", "net.inet.ip.forwarding=0"], "systemError")
     }
 
     func currentAnchorRules(_ kind: String) throws -> String {
@@ -229,15 +362,34 @@ struct System {
         receipt.ownsRules = true
         try persist(receipt)
         _ = try checked(pf, ["-a", anchor, "-f", "-"], "ruleRejected", rules)
-        let nat = try checked(pf, ["-a", anchor, "-sn"], "ruleRejected")
-        let filter = try checked(pf, ["-a", anchor, "-sr"], "ruleRejected")
-        guard nat.contains(session.client), filter.contains(session.client) else { throw Failure("ruleRejected") }
+        guard try rulesPresent(session) else { throw Failure("ruleRejected") }
         guard try preflight(session) == path,
               try checked(systool, ["-n", "net.inet.ip.forwarding"], "systemError")
                 .trimmingCharacters(in: .whitespacesAndNewlines) == "0" else { throw Failure("routeChanged") }
         receipt.ownsForwarding = true
         try persist(receipt)
         _ = try checked(systool, ["-w", "net.inet.ip.forwarding=1"], "systemError")
+    }
+
+    func rulesPresent(_ session: Session) throws -> Bool {
+        let nat = try checked(pf, ["-a", anchor, "-sn"], "ruleRejected")
+        let filter = try checked(pf, ["-a", anchor, "-sr"], "ruleRejected")
+        func ruleContains(_ output: String, _ address: String) -> Bool {
+            let escaped = NSRegularExpression.escapedPattern(for: address)
+            return matches(output, "(?<![0-9.])" + escaped + #"(?=[/\s]|$)"#)
+        }
+        return session.enabled.allSatisfy { ruleContains(nat, $0) }
+            && session.known.allSatisfy { ruleContains(filter, $0) }
+    }
+
+    func reconfigure(_ next: Session, previous: Session, path: PathFingerprint) throws {
+        let rules = next.rules(subnet: path.subnet)
+        _ = try checked(pf, ["-n", "-a", anchor, "-f", "-"], "ruleRejected", rules)
+        _ = try checked(pf, ["-a", anchor, "-f", "-"], "ruleRejected", rules)
+        for ip in previous.enabled.subtracting(next.enabled) {
+            _ = try checked(pf, ["-k", ip], "ruleRejected")
+        }
+        guard try rulesPresent(next) else { throw Failure("ruleRejected") }
     }
 
     func restore(_ receipt: inout Receipt, persist: (Receipt) throws -> Void) throws {
@@ -247,6 +399,9 @@ struct System {
             try persist(receipt)
         }
         if receipt.ownsRules {
+            for address in receipt.devices ?? [] where isUnicast(address) {
+                _ = try checked(pf, ["-k", address], "recoveryRequired")
+            }
             _ = try checked(pf, ["-a", anchor, "-f", "-"], "recoveryRequired", "\n")
             receipt.ownsRules = false
             try persist(receipt)
@@ -302,13 +457,18 @@ func pruneReceipt() throws {
 
 func runHelper() throws {
     let arguments = Array(CommandLine.arguments.dropFirst())
-    if arguments == ["version"] { print("1"); return }
+    if arguments == ["version"] { print("2"); return }
     guard geteuid() == 0 else { throw Failure("permissionDenied") }
     _ = umask(0o022)
     _ = signal(SIGPIPE, SIG_IGN)
     let lock = try openRuntime()
     defer { close(lock) }
     let system = System()
+    if arguments == ["prepare"] {
+        guard !files.fileExists(atPath: runtime + "/private/receipt.json") else { throw Failure("recoveryRequired") }
+        try system.prepareForwarding()
+        return
+    }
     if arguments == ["recover"] {
         let path = runtime + "/private/receipt.json"
         if files.fileExists(atPath: path) {
@@ -323,26 +483,55 @@ func runHelper() throws {
     guard arguments.first == "serve" else { throw Failure("invalidDevice") }
     let receiptPath = runtime + "/private/receipt.json"
     guard !files.fileExists(atPath: receiptPath) else { throw Failure("recoveryRequired") }
-    let session = try Session(Array(arguments.dropFirst()))
+    var session = try Session(Array(arguments.dropFirst()))
     let identity = try system.leaseIdentity(session.lease)
+    guard let owner = identity.split(whereSeparator: \.isWhitespace).first.flatMap({ uid_t($0) })
+    else { throw Failure("leaseEnded") }
     let path = try system.preflight(session)
     try system.requireAvailable()
+    let socket = try ControlSocket(owner: owner)
     let revision = UUID().uuidString
-    var receipt = Receipt(device: session.client)
+    var receipt = Receipt(devices: session.enabled.sorted())
     try persist(receipt)
     var reason: String?
     do {
         try system.install(session, path: path, receipt: &receipt, persist: persist)
         display("running", nil, session, revision)
         while true {
-            Thread.sleep(forTimeInterval: 1.0)
-            guard (try? system.leaseIdentity(session.lease)) == identity else { break }
-            guard (try? system.preflight(session)) == path,
+            let request = socket.receive()
+            guard (try? system.leaseIdentity(session.lease)) == identity else {
+                if let (descriptor, _) = request { socket.reply(descriptor, "leaseEnded") }
+                break
+            }
+            if let (descriptor, data) = request {
+                let next: Session?
+                do {
+                    var requested = session
+                    try requested.replace(data)
+                    guard try system.preflight(requested) == path else { throw Failure("routeChanged") }
+                    next = requested
+                } catch {
+                    socket.reply(descriptor, (error as? Failure)?.code ?? "invalidDevice")
+                    next = nil
+                }
+                if let next {
+                    do {
+                        receipt.devices = Set(receipt.devices ?? []).union(next.enabled).sorted()
+                        try persist(receipt)
+                        try system.reconfigure(next, previous: session, path: path)
+                        session = next
+                        socket.reply(descriptor)
+                    } catch {
+                        socket.reply(descriptor, "ruleRejected")
+                        throw error
+                    }
+                }
+            }
+            guard (try? system.preflight(session, checkClients: false)) == path,
                   (try? system.checked(systool, ["-n", "net.inet.ip.forwarding"], "routeChanged")
                     .trimmingCharacters(in: .whitespacesAndNewlines)) == "1",
                   (try? system.checked(pf, ["-s", "info"], "routeChanged"))?.contains("Status: Enabled") == true,
-                  (try? system.checked(pf, ["-a", anchor, "-sn"], "routeChanged"))?.contains(session.client) == true,
-                  (try? system.checked(pf, ["-a", anchor, "-sr"], "routeChanged"))?.contains(session.client) == true
+                  (try? system.rulesPresent(session)) == true
             else { reason = "routeChanged"; break }
         }
     } catch {
