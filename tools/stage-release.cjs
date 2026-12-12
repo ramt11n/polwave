@@ -1,0 +1,35 @@
+const fs = require('node:fs/promises');
+const { createHash } = require('node:crypto');
+const { createReadStream } = require('node:fs');
+const path = require('node:path');
+const { version } = require('../package.json');
+const { assetName } = require('../src/release-feed.cjs');
+
+async function stage() {
+  const root = path.join(__dirname, '..');
+  const output = path.join(root, 'build', 'publish-v' + version);
+  const macZip = assetName('mac', version);
+  const files = [
+    [`Polwave-${version}-macOS-Universal.dmg`, 'Polwave-macOS-Universal.dmg'],
+    [macZip, macZip],
+    [`Polwave-${version}-Windows-x64-Setup.exe`, assetName('win-x64', version)]
+  ];
+  await fs.mkdir(output, { recursive: true });
+  const checksums = [];
+  for (const [source, name] of files) {
+    const file = path.join(root, 'release', source);
+    const target = path.join(output, name);
+    try { await fs.link(file, target); }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const [old, current] = await Promise.all([fs.stat(target), fs.stat(file)]);
+      if (old.ino !== current.ino) throw new Error('Staging directory already contains a different ' + name);
+    }
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(target)) hash.update(chunk);
+    checksums.push(hash.digest('hex') + '  ' + name);
+  }
+  await fs.writeFile(path.join(output, 'SHA256SUMS.txt'), checksums.join('\n') + '\n');
+  console.log(output);
+}
+stage().catch(error => { console.error(error.message); process.exitCode = 1; });

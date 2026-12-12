@@ -1,0 +1,12 @@
+/node_modules/
+/release/
+/build/
+/test-results/
+/playwright-report/
+.DS_Store
+*.pem
+!src/update-public.pem
+*.p12
+*.pfx
+.env
+.env.*

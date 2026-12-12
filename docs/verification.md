@@ -1,0 +1,61 @@
+# Compatibility and verification
+
+## Platform and connection support
+
+| Environment | Current release |
+| --- | --- |
+| macOS 13+ on Intel or Apple Silicon | IPv4 Wi-Fi gateway implemented. Electron’s platform floor is macOS 13. Operating-system-wide support is pending live qualification. |
+| Windows 10/11 x64 | Route and adapter diagnostics. Separate Windows Mobile hotspot settings can be opened from Polwave. Automated same-Wi-Fi gateway is pending. |
+| Windows ARM64 | Runtime supports this architecture. A native ARM64 installer and device qualification are pending. |
+| Windows XP, Vista, 7, 8, 8.1 and Windows x86 | Unsupported by the current runtime. Separate legacy implementation would be required. |
+| macOS 12 and earlier | Unsupported by the current runtime. |
+| External VPN client with a routable IPv4 tunnel | Candidate for macOS sharing. The original Shadowrocket and Xbox manual result informed the app. Route detection can succeed before a particular VPN is proven to forward another device's traffic. |
+| ExpressVPN, PIA, Windscribe, WireGuard, OpenVPN and other virtual adapters | Provider qualification pending. No installer imports third-party VPN credentials or configurations. |
+| Proxy-only, app-only tunnel, DNS-only, gaming-specific adapters, selective routing | Not implemented as sharing engines. Provider-specific routing tests are required before listing any as supported. |
+| Mac Ethernet, Mac hotspot, multi-device sessions | Pending. |
+| Xbox, PlayStation, TV, other manually configurable device | Guided instructions in English and Persian. Real Polwave sessions with each device are pending. |
+
+[Electron supported platforms](https://github.com/electron/electron#platform-support)
+
+## Evidence
+
+- JavaScript tests cover IPv4 parsing, Persian/Arabic numerals, subnet boundaries and overlap, DNS validation, tunnel selection, split route samples, Windows output and locale completeness.
+- Swift tests simulate Apple routing and PF commands. They cover successful application and restoration, an existing forwarding conflict, PF enable failure, rule load failure and a forwarding write failure. No machine network settings are changed by these tests.
+- Chromium tests cover setup, permission cancellation, recovery, mismatch and match paths, a diagnostics failure, redacted copying, persisted Persian direction, keyboard dismissal, Windows gating, viewport widths and automated accessibility checks.
+- Physical Apple Silicon Mac, macOS 27.2: local route inspection detected Wi-Fi and the Shadowrocket IPv4 route. The system already had IPv4 forwarding enabled. A clean Polwave activation and console traffic test require an idle forwarding configuration and access to a receiving device.
+- The universal app and helper contain both arm64 and x86_64 slices. The packaged app launched on the physical Apple Silicon Mac, reached native route inspection through Electron IPC, and switched to Persian RTL. The DMG and its SHA-256 checksum verified. Intel hardware execution remains pending.
+- Live HTTPS checks returned a public IPv4 and approximate location through IPinfo. Cloudflare returned three HTTPS timing samples plus download and upload measurements in a later run. A prior download timed out while package downloads shared the connection, and the app represented it as unavailable.
+- The active Mac firewall parser accepted the generated NAT/filter syntax in no-action mode. This establishes syntax validity on the development host.
+- Windows 11 Parallels guest: the real PowerShell snapshot returned the selected IPv4 adapter. The x64 NSIS installer installed to a specified scratch directory and produced a complete payload and uninstaller. The guest’s service session started the app and exposed its desktop page to the loopback debugger. The renderer evaluation timed out, so the interactive Windows launch remains pending. Physical Wi-Fi, virtual VPN forwarding, and Windows hotspot behavior need compatible Windows hardware.
+- Both installer hashes verified. The mounted macOS image contained the package and instructions alongside the same app archive that passed the live launch test. The primary Windows and Mac application files in the release archives match the workspace source.
+
+## Real-device acceptance
+
+Use a private test LAN where devices can reach each other. Record app, OS, VPN client, router and console versions. Keep credentials, full IP addresses and PCAP contents out of public reports.
+
+1. With the gateway off, record the console’s original settings, network test and multiplayer NAT. Compare direct and VPN measurements under equivalent conditions and time of day.
+2. Connect Shadowrocket on the Mac and keep the Xbox on the same Wi-Fi. Install the helper, start Polwave and apply its device settings. Compare the public IPv4 on the Mac and Xbox, then test DNS, Xbox network service, multiplayer NAT, voice and a real match. Repeat with PlayStation, a TV and a browser-capable client.
+3. Drop and reconnect the VPN during steady traffic. Repeat during Wi-Fi change, sleep/wake, and after killing the app. Capture local evidence of IPv4, IPv6 and DNS routing during the change. Verify the journal, PF anchor, PF references and forwarding after clean stop and recovery. Confirm unrelated firewall rules and Internet Sharing retain their prior behavior.
+4. Repeat with alternate VPN clients, at least one full-tunnel and split-tunnel case, a VPN with a kill switch, and a DNS resolver the VPN excludes. Try router client isolation and a static IP conflict.
+5. For Windows, verify installed diagnostics on physical systems before testing a separate hotspot; repeat install/uninstall and constrained connectivity. Measure CPU, memory, throughput, latency, jitter and packet loss where forwarding is supported.
+6. On the console, restore the original settings. Run its network test again after Polwave stops.
+
+## QA summary
+
+| Check | Result |
+| --- | --- |
+| JavaScript model and translation suite | 7 passed |
+| Chromium behavior and accessibility suite | 7 passed |
+| Swift validation, rule generation and rollback suite | Passed |
+| Live Apple Silicon desktop launch and native route reading | Passed |
+| Mac installer contents, signature integrity checks and digest | Passed |
+| Windows x64 installer file integrity and scratch install in Windows 11 | Passed |
+| Windows interactive desktop, physical Xbox/PlayStation forwarding, multiplayer, IPv6 leakage, and older platforms | Pending |
+
+## 0.2.0 update and support checks
+
+- The macOS update worker rejected a candidate with a mismatched bundle version. It then atomically replaced a locally signed `0.2.0` test app with `0.2.1` at the original path and removed its staging directory.
+- Automated feed tests rejected a forged signature, a foreign repository, unsafe asset details, redirects outside GitHub, and a bad asset hash or size.
+- All 14 offline donation images decoded to the corresponding owner-published Plivvi Trust Wallet destination. No transaction was attempted.
+- Desktop renderer tests covered the update version and preference controls, progress and installation states, and switching, copying, and opening donation routes using fixtures.
+- A silent upgrade on a physical Windows machine is pending. The 0.2.0 release uses the tested NSIS packaging path and validated update arguments.

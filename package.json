@@ -1,0 +1,76 @@
+{
+  "name": "polwave",
+  "version": "0.2.0",
+  "description": "Share an existing VPN with a device on your local network",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "test:ui": "playwright test",
+    "package:mac": "bash tools/build-mac.sh",
+    "package:win": "node tools/build-windows.cjs",
+    "release:sign": "node tools/sign-release.cjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.11.3",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/vazirmatn": "^5.3.1",
+    "@playwright/test": "1.66.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "qrcode": "1.5.4"
+  },
+  "build": {
+    "appId": "app.polwave.desktop",
+    "productName": "Polwave",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "identity": null,
+      "target": "dir",
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.icns",
+      "extraResources": [
+        {
+          "from": "build/Polwave Network Helper.pkg",
+          "to": "Polwave Network Helper.pkg"
+        },
+        {
+          "from": "build/update-swap",
+          "to": "update-swap"
+        }
+      ]
+    },
+    "win": {
+      "target": "nsis",
+      "artifactName": "Polwave-${version}-Windows-${arch}-Setup.${ext}",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "displayLanguageSelector": true,
+      "installerLanguages": [
+        "en_US",
+        "fa_IR"
+      ],
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "license": "LICENSE",
+      "warningsAsErrors": false
+    }
+  },
+  "author": "Polwave contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ramt11n/polwave.git"
+  },
+  "homepage": "https://github.com/ramt11n/polwave#readme"
+}

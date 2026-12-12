@@ -1,0 +1,218 @@
+const { test, expect } = require('@playwright/test');
+const { AxeBuilder } = require('@axe-core/playwright');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { validateDevice } = require('../src/network.cjs');
+const { routes } = require('../src/community.cjs');
+
+const appURL = pathToFileURL(path.resolve('src/ui/index.html')).href;
+const network = { platform: 'mac', lan: { name: 'en0', ip: '192.168.10.8', mask: '255.255.255.0',
+  router: '192.168.10.1' }, tunnel: { name: 'utun4', ip: '198.18.0.1' }, route: 'utun4',
+  tunnels: [{ name: 'utun4', ip: '198.18.0.1' }], split: false, ipv6: true };
+const ipAnswer = { ip: '203.0.113.8', city: 'Amsterdam', region: '', country: 'NL',
+  route: 'utun4', tunnelIP: '198.18.0.1', localIP: '192.168.10.8' };
+
+async function open(page, options = {}) {
+  const unexpected = [];
+  page.on('pageerror', error => unexpected.push(error.message));
+  await page.exposeFunction('validateFixture', input => validateDevice(input, network.lan));
+  await page.addInitScript(({ gatewayNetwork, platform, helper, egress, routes }) => {
+    window.simulatedNetwork = gatewayNetwork;
+    window.simulatedStatus = { phase: 'idle', available: helper };
+    window.fixtureUpdate = { phase: 'idle', version: '0.2.0', enabled: true };
+    Object.defineProperty(window, "bridge", { value: {
+      platform,
+      inspect: async () => structuredClone(window.simulatedNetwork),
+      status: async () => structuredClone(window.simulatedStatus),
+      validate: window.validateFixture,
+      supportRoutes: async () => routes,
+      openCommunity: async choice => { window.externalChoice = choice; return { ok: true }; },
+      updateStatus: async () => window.fixtureUpdate,
+      updateCheck: async () => ({ ...window.fixtureUpdate, phase: 'current' }),
+      updatePreference: async enabled => { window.fixtureUpdate = { ...window.fixtureUpdate, enabled }; return window.fixtureUpdate; },
+      onUpdate: callback => { window.publishUpdate = callback; },
+      start: async () => {
+        if (window.simulatedStartError) return { error: window.simulatedStartError };
+        window.simulatedStatus = { phase: 'running', available: true, owned: true, revision: 'fixture' };
+        return { ok: true, revision: 'fixture' };
+      },
+      stop: async () => { window.simulatedStatus = { phase: 'idle', available: true }; return { ok: true }; },
+      recover: async () => { window.simulatedStatus = { phase: 'idle', available: true }; return { ok: true }; },
+      install: async () => { window.simulatedStatus.available = true; return { ok: true }; },
+      egress: async () => window.simulatedEgressError ? { error: 'testUnavailable' } : egress,
+      speed: async () => ({ samples: [71, 84, null], down: 12.35, up: 7.01 }),
+      copy: async value => { window.copiedValue = value; return { ok: true }; }
+    } });
+  }, { gatewayNetwork: options.network ?? network, platform: options.platform ?? 'darwin',
+    helper: options.helper ?? true, egress: ipAnswer, routes });
+  await page.goto(appURL);
+  await expect(page.getByText('Wi-Fi detected', { exact: true })).toBeVisible();
+  return unexpected;
+}
+
+const setup = page => page.getByRole('button', { name: 'Set up a device', exact: true }).first();
+async function reachInstructions(page, ip = '192.168.10.26') {
+  await setup(page).click();
+  await page.getByRole('dialog').getByLabel('Device IPv4', { exact: true }).fill(ip);
+  await page.getByRole('dialog').getByRole('button', { name: 'Continue', exact: true }).click();
+}
+
+test('device wizard validates, starts, compares both outcomes and stops', async ({ page }) => {
+  const unexpected = await open(page);
+  await reachInstructions(page, '192.168.10.8');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('alert')).toContainText('computer and router');
+  await dialog.getByLabel('Device IPv4', { exact: true }).fill('۱۹۲.۱۶۸.۱۰.۲۶');
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Update your device' })).toBeFocused();
+  await expect(dialog.getByText('192.168.10.26')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Copy Gateway' }).click();
+  expect(await page.evaluate(() => window.copiedValue)).toBe('192.168.10.8');
+
+  await dialog.getByRole('button', { name: 'Start sharing' }).click();
+  await dialog.getByRole('button', { name: 'Verify', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Compare IPv4 addresses', exact: true }).last().click();
+  await expect(dialog.getByRole('alert')).toContainText('Enter a valid IPv4');
+  await dialog.getByRole('button', { name: 'Check public IPv4' }).click();
+  await expect(dialog.getByText('203.0.113.8')).toBeVisible();
+  await dialog.getByLabel('Device public IPv4', { exact: true }).fill('203.0.113.9');
+  await dialog.getByRole('button', { name: 'Compare IPv4 addresses', exact: true }).last().click();
+  await expect(dialog.getByRole('status').first()).toContainText('addresses differ');
+
+  await dialog.getByLabel('Device public IPv4', { exact: true }).fill('203.0.113.8');
+  await dialog.getByRole('button', { name: 'Compare IPv4 addresses', exact: true }).last().click();
+  await expect(dialog.getByRole('status').first()).toContainText('addresses matched');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Sharing · IPv4 exits match', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Stop sharing' }).click();
+  await expect(page.getByRole('button', { name: 'Continue setup' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop sharing' })).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});
+
+test('missing helper, cancelled approval, route change and recovery remain visible and actionable', async ({ page }) => {
+  await open(page, { helper: false });
+  await reachInstructions(page);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Start sharing' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Install helper' }).click();
+  await dialog.getByRole('button', { name: 'Refresh' }).click();
+  await expect(dialog.getByRole('button', { name: 'Start sharing' })).toBeEnabled();
+  await page.evaluate(() => { window.simulatedStartError = 'permissionDenied'; });
+  await dialog.getByRole('button', { name: 'Start sharing' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('administrator approval');
+  await page.evaluate(() => { window.simulatedStartError = null; });
+  await dialog.getByRole('button', { name: 'Start sharing' }).click();
+  await expect(dialog.getByRole('button', { name: 'Verify' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.evaluate(() => { window.simulatedStatus = { phase: 'paused', available: true, reason: 'routeChanged' }; });
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByText('Sharing paused', { exact: true })).toBeVisible();
+  await page.evaluate(() => { window.simulatedStatus = { phase: 'recovery', available: true }; });
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await page.getByRole('button', { name: 'Restore network settings' }).click();
+  await expect(page.getByText('Ready to set up', { exact: true })).toBeVisible();
+});
+
+test('diagnostics label the computer route, handle endpoint failures and redact the copied summary', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
+  await page.evaluate(() => { window.simulatedEgressError = true; });
+  await page.getByRole('button', { name: 'Check public IPv4' }).click();
+  await expect(page.getByRole('status')).toContainText('test service did not respond');
+  await page.evaluate(() => { window.simulatedEgressError = false; });
+  await page.getByRole('button', { name: 'Check public IPv4' }).click();
+  await expect(page.getByText('Amsterdam, NL')).toBeVisible();
+  await page.getByRole('button', { name: 'Run speed test' }).click();
+  await expect(page.getByText('12.35', { exact: true })).toBeVisible();
+  await expect(page.getByText('HTTPS attempts without a response · 1/3')).toBeVisible();
+  await page.getByRole('button', { name: 'Copy redacted summary' }).click();
+  expect(await page.evaluate(() => window.copiedValue)).not.toMatch(/192\.168|203\.0|utun4/);
+});
+
+test('Persian direction, keyboard focus, locale persistence and numeric left-to-right isolation', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Change language to Persian' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
+  await expect(page.locator('bdi').getByText('192.168.10.8')).toHaveAttribute('dir', 'ltr');
+  await page.getByRole('button', { name: 'راه‌اندازی دستگاه', exact: true }).first().click();
+  await expect(page.getByRole('dialog').getByLabel('IPv4 دستگاه')).toHaveAttribute('dir', 'ltr');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'پل اتصال' })).toBeVisible();
+});
+
+test('Windows shell labels diagnostic-only status without offering gateway start', async ({ page }) => {
+  await open(page, { platform: 'win32' });
+  await expect(page.getByText(/This build can inspect your Windows connection/)).toBeVisible();
+  await expect(setup(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open diagnostics' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Network details' })).toBeVisible();
+});
+
+test('WCAG automated checks for dashboard, setup, and Persian diagnostics', async ({ page }) => {
+  await open(page);
+  const audit = async () => {
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(violations.map(item => ({ id: item.id, nodes: item.nodes.map(node => node.target) }))).toEqual([]);
+  };
+  await audit();
+  await setup(page).click();
+  await audit();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Change language to Persian' }).click();
+  await page.getByRole('button', { name: 'عیب‌یابی', exact: true }).click();
+  await audit();
+});
+
+test('no width overflow at compact and desktop viewports in both directions', async ({ page }) => {
+  await open(page);
+  for (const width of [390, 720, 1400]) {
+    await page.setViewportSize({ width, height: 840 });
+    for (const locale of ['en', 'fa']) {
+      if (locale === 'fa') await page.getByRole('button', { name: 'Change language to Persian' }).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (locale === 'fa') await page.getByRole('button', { name: 'تغییر زبان به انگلیسی' }).click();
+    }
+  }
+});
+
+test('support requires selecting a network and keeps the address, QR and wallet action in sync', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Support', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Support Polwave' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Trust Wallet receiving QR/ })).toHaveCount(0);
+  const a = routes[0];
+  const b = routes[1];
+  const picker = page.getByRole('combobox', { name: 'Select an asset and its exact network' });
+  await picker.selectOption(a.id);
+  await expect(page.getByRole('img', { name: /Trust Wallet receiving QR/ })).toHaveAttribute('src', 'assets/wallet-' + a.id + '.png');
+  await picker.selectOption(b.id);
+  await expect(page.getByRole('textbox', { name: 'Receiving address' })).toHaveValue(b.address);
+  await page.getByRole('button', { name: 'Copy address' }).click();
+  expect(await page.evaluate(() => window.copiedValue)).toBe(b.address);
+  await page.getByRole('button', { name: 'Open Trust Wallet' }).click();
+  expect(await page.evaluate(() => window.externalChoice)).toBe('wallet-' + b.id);
+  await page.getByRole('button', { name: 'Report on GitHub' }).click();
+  expect(await page.evaluate(() => window.externalChoice)).toBe('report');
+});
+
+test('settings expose the installed version, update preference, download progress and installation overlay', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByText('0.2.0', { exact: true })).toBeVisible();
+  const automatic = page.getByRole('button', { name: 'Automatic updates' });
+  await automatic.click();
+  await expect(automatic).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Check and update' }).click();
+  await expect(page.getByText('You’re up to date')).toBeVisible();
+  await page.evaluate(() => window.publishUpdate({ ...window.fixtureUpdate, phase: 'downloading', available: '0.2.1', percent: 45 }));
+  await expect(page.getByRole('progressbar')).toHaveAttribute('value', '45');
+  await page.evaluate(() => window.publishUpdate({ ...window.fixtureUpdate, phase: 'installing', available: '0.2.1' }));
+  await expect(page.getByRole('dialog', { name: 'Installing update…' })).toBeVisible();
+  await page.evaluate(() => window.publishUpdate({ ...window.fixtureUpdate, phase: 'error' }));
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByText(/update could not be completed/)).toBeVisible();
+});

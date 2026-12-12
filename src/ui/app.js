@@ -1,0 +1,595 @@
+'use strict';
+
+const $ = selector => document.querySelector(selector);
+const desktop = window.bridge;
+const get = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem('polwave.' + key)) ?? fallback; }
+  catch { return fallback; }
+};
+const save = (key, value) => {
+  try { localStorage.setItem('polwave.' + key, JSON.stringify(value)); }
+  catch { /* The current session still works if browser storage is disabled. */ }
+};
+const devices = ['xbox', 'ps', 'tv', 'other'];
+const navigation = { connection: 'route', diagnostics: 'pulse', settings: 'gear', support: 'heart' };
+const safe = value => String(value ?? '').replace(/[&<>"']/g, character =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+const bdi = value => '<bdi dir="ltr" class="number">' + safe(value) + '</bdi>';
+let lang = get('lang', 'en') === 'fa' ? 'fa' : 'en';
+let page = 'connection';
+let profile = get('device', null);
+let cfg = null;
+let stage = 1;
+let dialogError = '';
+let match = null;
+let egress = null;
+let speed = null;
+let network = null;
+let session = { phase: 'idle', available: false };
+let loading = true;
+let scanning = false;
+let busyAction = '';
+let networkError = '';
+let toastTimer;
+let dialogTrigger;
+let updateState = { phase: 'idle', enabled: true };
+let receiveRoutes = [];
+let selectedRoute = '';
+const supported = desktop?.platform === 'darwin';
+const wizard = $('#setup');
+if (!profile || !devices.includes(profile.type) || !['ip', 'dns1', 'dns2'].every(key => typeof profile[key] === 'string')) {
+  profile = null;
+}
+
+const t = name => strings[name]?.[lang === 'fa' ? 1 : 0] ?? strings.systemError[lang === 'fa' ? 1 : 0];
+const txt = name => safe(t(name));
+const ico = name => '<i class="icon icon-' + name + '" aria-hidden="true"></i>';
+const pill = (text, tone) => '<span class="pill ' + tone + '"><span class="led"></span>' + safe(text) + '</span>';
+const arrow = () => '<span class="arrow" aria-hidden="true">→</span>';
+const action = (name, label, style = '', icon = '', disabled = false) => {
+  const form = { next: 'device-form', compare: 'verify-form' }[name];
+  return '<button ' + (form ? 'type="submit" form="' + form + '"' : 'type="button" data-action="' + name + '"') +
+    ' class="button ' + style + '"' + (disabled ? ' disabled' : '') + '>' +
+    (icon ? ico(icon) : '') + '<span>' + txt(busyAction === name ? 'work' : label) + '</span></button>';
+};
+const row = (label, value, forceLTR = true) => '<div class="detail-row"><dt>' + txt(label) +
+  '</dt><dd>' + (value ? (forceLTR ? bdi(value) : safe(value)) : '<span class="muted">—</span>') + '</dd></div>';
+const panelTitle = (icon, label, right = '') => '<div class="panel-heading"><span class="icon-box">' + ico(icon) +
+  '</span><h2>' + txt(label) + '</h2>' + right + '</div>';
+
+function announce(text) {
+  const toast = wizard.open ? $('#dialog-toast') : $('#toast');
+  toast.textContent = text;
+  toast.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('visible');
+    if (toast.id === 'dialog-toast') toast.textContent = '';
+  }, 5500);
+}
+
+function activeMatch() {
+  return session.phase === 'running' && match?.same && match.revision === session.revision;
+}
+
+function statusView() {
+  if (activeMatch()) return ['matched', 'matchedCopy', 'good'];
+  if (session.phase === 'running') return ['configured', 'activeCopy', 'good'];
+  if (session.phase === 'recovery') return ['restoreNeeded', 'recoverCopy', 'warn'];
+  if (session.phase === 'paused') return ['paused', 'pausedCopy', 'warn'];
+  if (!supported) return ['inactive', desktop?.platform === 'win32' ? 'windowsCopy' : 'unsupported', 'neutral'];
+  if (network?.tunnel && network?.lan) return ['prepare', 'readyCopy', 'ready'];
+  return ['inactive', 'intro', 'neutral'];
+}
+
+function sidebar() {
+  return `<div class="brand"><img src="assets/mark.png" alt="" width="40" height="40"><div>Polwave</div></div>
+    <div class="side-label">${txt('nav')}</div>
+    <nav aria-label="${txt('nav')}">${Object.keys(navigation).map(name =>
+      `<button data-action="nav-${name}" class="nav-item ${page === name ? 'selected' : ''}"
+        ${page === name ? 'aria-current="page"' : ''}>${ico(navigation[name])}
+        <span>${txt(name)}</span>${page === name ? '<span class="nav-light"></span>' : ''}</button>`).join('')}</nav>
+    <div class="sidebar-bottom"><span class="local-icon">${ico('lock')}</span><div><strong>${txt('offlineReady')}</strong>
+      <span>${txt('offlineCopy')}</span></div></div>`;
+}
+
+function topbar() {
+  const tone = network?.lan ? 'good' : 'neutral';
+  return `<div class="top-location">${ico(navigation[page])}
+      <span>${txt(page)}</span></div>
+    <div class="top-controls">${pill(t(loading ? 'checking' : network?.lan ? 'lanReady' : 'noLan'), tone)}
+      <button class="locale" data-action="toggle-lang" aria-label="${txt('appLanguage')}">${ico('globe')}
+        <span lang="${lang === 'en' ? 'fa' : 'en'}">${lang === 'en' ? 'فارسی' : 'English'}</span></button>
+    </div>`;
+}
+
+function node(icon, title, detail, note, state) {
+  return `<div class="route-node ${state}"><div class="node-icon">${ico(icon)}</div>
+    <strong>${txt(title)}</strong><span class="node-detail">${bdi(detail)}</span>
+    <span class="node-note">${safe(note)}</span></div>`;
+}
+
+function connectionPage() {
+  const lan = network?.lan;
+  const tunnel = network?.tunnel;
+  const [status, description, tone] = statusView();
+  const forwardingInUse = network?.forwarding && session.phase === 'idle';
+  const running = session.phase === 'running';
+  const mainAction = running && session.owned ? action('stop', 'stop', 'danger', 'stop', !!busyAction)
+    : session.phase === 'recovery' ? action('recover', 'restore', 'primary', 'refresh', !!busyAction)
+    : supported ? action('open-setup', profile ? 'resumeSetup' : 'add', 'primary', 'plus', running || !!busyAction)
+    : action('nav-diagnostics', 'openDiagnostics', 'primary', 'pulse');
+  const deviceIcon = profile?.type === 'tv' ? 'screen' : profile?.type === 'other' ? 'screen' : 'game';
+  return `<div class="page-intro"><div><h1>${txt('title')}</h1><p>${txt('subtitle')}</p></div>
+      ${action('refresh', 'refresh', 'quiet', 'refresh', scanning)}</div>
+    ${networkError ? `<p class="notice warning" role="status">${txt(networkError)}</p>` : ''}
+    <section class="surface bridge-panel" aria-labelledby="path-title">
+      <header class="bridge-head"><div class="bridge-heading"><span class="icon-box">${ico('route')}</span><h2 id="path-title">${txt('path')}</h2></div>
+        <span class="tag">${ico('wifi')}${txt('sameWifi')}</span></header>
+      <div class="route-field ${running ? 'route-active' : ''}">
+        <div class="path-decoration" aria-hidden="true"><div class="route-line"></div><div class="route-line"></div></div>
+        ${node('shield', 'source', tunnel?.name || '—', tunnel?.ip || t(network?.split ? 'split' : 'noTunnel'), tunnel ? 'detected' : '')}
+        ${node('screen', 'computer', lan?.ip || '—', lan?.name || t('noAddress'), lan ? 'detected' : '')}
+        ${node(deviceIcon, 'receiving', profile?.ip || '—', t(profile?.type || 'noDevice'), activeMatch() ? 'detected' : 'pending')}
+      </div>
+      <div class="bridge-foot"><div class="route-status">${pill(t(status), tone)}<p>${txt(description)}</p></div>${mainAction}</div>
+    </section>
+    <div class="two-col">
+      <section class="surface info-card">
+        ${panelTitle(deviceIcon, 'deviceCard')}
+        <p>${profile ? safe(t(profile.type)) + ' &nbsp;·&nbsp; ' + bdi(profile.ip) : txt('deviceBlurb')}</p>
+        ${supported ? `<button class="text-button" data-action="open-setup" ${busyAction ? 'disabled' : ''}>
+          ${txt(profile ? 'manageDevice' : 'add')}${arrow()}</button>` : ''}
+      </section>
+      <section class="surface info-card">
+        ${panelTitle('check', 'verification', match && running ? pill(t(match.same ? 'matched' : 'mismatchShort'), match.same ? 'good' : 'warn') : '')}
+        <p>${txt('verificationEmpty')}</p><button class="text-button" data-action="${running && profile ? 'open-verify' : 'nav-diagnostics'}">
+          ${txt(running && profile ? 'compare' : 'openDiagnostics')}${arrow()}</button>
+      </section>
+    </div>
+    ${forwardingInUse ? `<div class="notice warning"><div class="icon-box">${ico('info')}</div>
+      <span>${txt('forwardingInUse')}</span></div>` : ''}
+    <div class="notice"><div class="icon-box">${ico('info')}</div>
+       <div><strong>${txt('ipv4OnlyTitle')}</strong><span>${txt('ipv4Only')}</span></div></div>`;
+}
+
+function diagnosticsPage() {
+  const lan = network?.lan;
+  const tunnel = network?.tunnel;
+  const samples = speed?.samples.filter(value => value !== null) ?? [];
+  const median = samples.length ? [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] : null;
+  const metric = (label, value, unit) => `<div class="metric"><span>${txt(label)}</span>
+    <strong>${value === null || value === undefined ? '—' : new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(value)}
+      </strong><small>${txt(unit)}</small></div>`;
+  return `<div class="page-intro"><div><h1>${txt('diagnostics')}</h1><p>${txt('diagSub')}</p></div>
+      ${action('refresh', 'refresh', 'quiet', 'refresh', scanning)}</div>
+    ${networkError ? `<p class="notice warning" role="status">${txt(networkError)}</p>` : ''}
+    <div class="two-col">
+      <section class="surface info-card">${panelTitle('wifi', 'routeSnapshot')}
+        <dl>${row('local', lan?.ip)}${row('mask', lan?.mask)}${row('router', lan?.router)}
+          ${row('upstream', network?.route)}${row('source', tunnel?.ip)}</dl>
+        <details><summary>${txt('detected')}</summary><p>${network?.tunnels?.length ?
+          network.tunnels.map(item => bdi(item.name) + ' · ' + bdi(item.ip)).join('<br>') : txt('noTunnel')}</p></details>
+        ${action('copy-summary', 'summary', 'quiet', 'copy')}
+      </section>
+      <section class="surface info-card">${panelTitle('globe', 'exit')}
+        <p>${txt('exitCopy')}</p>
+        <dl>${row('hostIp', egress?.ip)}${row('exitAt', [egress?.city, egress?.region, egress?.country].filter(Boolean).join(', '))}
+          ${row('currentRoute', egress?.route)}</dl>
+        ${action('egress', 'ipTest', 'quiet', 'globe', !!busyAction)}
+        ${supported && profile && session.phase === 'running'
+          ? action('open-verify', 'compare', 'quiet', 'check') : ''}
+      </section>
+    </div>
+    <section class="surface info-card speed-card">${panelTitle('pulse', 'speedTitle')}
+      <p>${txt('speedCopy')}</p><div class="metrics">${metric('down', speed?.down, 'unitsMbps')}
+        ${metric('up', speed?.up, 'unitsMbps')}${metric('latency', median, 'unitsMs')}</div>
+      <div class="speed-actions">${action('speed', 'speedRun', 'primary', 'pulse', !!busyAction)}
+        ${speed ? `<span>${txt('failedSamples')} · ${3 - samples.length}/3</span>` : ''}</div>
+    </section>
+    <div class="notice"><div class="icon-box">${ico('info')}</div><div><strong>${txt('regionHelp')}</strong>
+      <span>${txt('regionCopy')}</span></div></div>`;
+}
+
+function updatesPanel() {
+  const phase = 'update' + updateState.phase[0].toUpperCase() + updateState.phase.slice(1);
+  const waiting = ['checking', 'downloading', 'installing', 'waiting'].includes(updateState.phase);
+  return `<section class="surface info-card update-panel">${panelTitle('refresh', 'updates')}
+    <p>${txt('updateAutoHelp')}</p><dl>${row('updateVersion', updateState.version)}</dl>
+    <div class="update-control">
+      <button type="button" class="button quiet" data-action="toggle-updates" aria-label="${txt('updateAuto')}"
+        aria-pressed="${updateState.enabled}">${txt(updateState.enabled ? 'updateOn' : 'updateOff')}</button>
+      ${action('update-check', 'updateNow', 'quiet', 'refresh', waiting)}
+      ${action('open-releases', 'updateDownloadPage', 'quiet')}
+    </div>
+    <p role="status">${txt(phase)} ${updateState.available ? bdi('v' + updateState.available) : ''}</p>
+    ${updateState.phase === 'downloading' ? `<progress value="${Number(updateState.percent) || 0}" max="100"
+      aria-label="${txt('updateDownloading')}"></progress>` : ''}
+  </section>`;
+}
+
+function supportPage() {
+  const selected = receiveRoutes.find(route => route.id === selectedRoute);
+  return `<div class="page-intro"><div><h1>${txt('supportTitle')}</h1><p>${txt('supportCopy')}</p></div></div>
+    <section class="surface info-card">
+      ${panelTitle('heart', 'contributeTitle')}<p>${txt('contributeCopy')}</p>
+      <div class="update-control">${action('community-source', 'starSource', 'primary', 'heart')}
+        ${action('community-report', 'reportIssue', 'quiet')}
+        ${action('community-feedback', 'emailMaker', 'quiet')}
+        ${action('community-maker', 'makerLink', 'quiet')}</div>
+    </section>
+    <section class="surface info-card">
+      ${panelTitle('lock', 'donateTitle')}<p>${txt('donateCopy')}</p>
+      <label class="field"><span>${txt('donateChoose')}</span><select id="donation-route">
+        <option value="">${txt('donatePlaceholder')}</option>
+        ${receiveRoutes.map(route => `<option value="${safe(route.id)}" ${selected?.id === route.id ? 'selected' : ''}>
+          ${safe(route.asset)} · ${safe(route.network)} · ${safe(route.standard)}</option>`).join('')}
+      </select></label>
+      ${selected ? `<div class="donation-card">
+        <img src="assets/wallet-${safe(selected.id)}.png" width="180" height="180" alt="${txt('donateQR')} · ${safe(selected.asset)} · ${safe(selected.network)}">
+        <div><h3>${bdi(selected.asset + ' · ' + selected.network)}</h3><p>${txt('donateScan')}</p>
+        <label class="field"><span>${txt('donateAddress')}</span><input readonly dir="ltr" value="${safe(selected.address)}"></label>
+        <div class="update-control">${action('copy-donation', 'donateCopyAddress', 'quiet', 'copy')}
+          ${action('open-wallet', 'donateWallet', 'primary')}</div>
+        <p>${txt('donateMatch')}</p></div>
+      </div>` : ''}
+      <button class="text-button" data-action="community-plivvi">${txt('plivviLink')}${arrow()}</button>
+    </section>`;
+}
+
+function settingsPage() {
+  return `<div class="page-intro"><div><h1>${txt('settings')}</h1></div></div>
+    <div class="two-col">
+      <section class="surface info-card">${panelTitle('globe', 'locale')}
+        <div class="segmented" role="group" aria-label="${txt('locale')}">
+          <button data-action="set-en" aria-pressed="${lang === 'en'}" lang="en">English</button>
+          <button data-action="set-fa" aria-pressed="${lang === 'fa'}" lang="fa">فارسی</button>
+        </div></section>
+      <section class="surface info-card">${panelTitle('lock', 'privacy')}<p>${txt('privacyCopy')}</p>
+        ${profile ? action('forget', 'forget', 'quiet', '', session.phase === 'running' || !!busyAction) : ''}</section>
+    </div>
+    ${desktop?.platform === 'win32' ? `<section class="surface info-card">${panelTitle('wifi', 'hotspot')}
+      <p>${txt('hotspotCopy')}</p>${action('hotspot', 'openHotspot', 'quiet', 'wifi', !!busyAction)}</section>` : ''}
+    ${supported ? `<section class="surface info-card">${panelTitle('gear', 'helperTitle')}
+      <p>${txt(session.available ? 'helperOn' : 'helperCopy')}</p>
+      ${session.available ? action('recover', 'restore', 'quiet', 'refresh', session.phase === 'running' || !!busyAction)
+        : action('install', 'install', 'primary', 'plus', !!busyAction)}
+    </section>` : ''}
+    ${updatesPanel()}
+    <section class="surface info-card">${panelTitle('refresh', 'undo')}<p>${txt('undoCopy')}</p></section>`;
+}
+
+function render() {
+  const focused = document.activeElement?.dataset.action;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  $('#skip').textContent = t('skip');
+  $('#sidebar').innerHTML = sidebar();
+  $('#topbar').innerHTML = topbar();
+  $('#main').innerHTML = { connection: connectionPage, diagnostics: diagnosticsPage, settings: settingsPage, support: supportPage }[page]();
+  if (focused && !wizard.open) {
+    document.querySelector(`[data-action="${CSS.escape(focused)}"]:not(:disabled)`)?.focus({ preventScroll: true });
+  }
+}
+
+function formField(name, label, value, placeholder = '') {
+  return `<label class="field"><span>${txt(label)}</span><input name="${name}" dir="ltr" inputmode="decimal"
+    autocomplete="off" spellcheck="false" maxlength="24" value="${safe(value)}" placeholder="${safe(placeholder)}"></label>`;
+}
+
+function detailsForDevice() {
+  return [
+    ['deviceIp', cfg.ip], ['mask', network?.lan?.mask], ['gateway', network?.lan?.ip],
+    ['dnsPrimary', cfg.dns1], ['dnsSecondary', cfg.dns2]
+  ].filter(([, value]) => value);
+}
+
+function renderWizard(focusTitle = false) {
+  if (!cfg) return;
+  const isLive = session.phase === 'running';
+  const setupTitle = ['setupTitle', 'writeTitle', 'verifyTitle'][stage - 1];
+  let body;
+  let footer = '';
+  if (stage === 1) {
+    body = `<form id="device-form" novalidate>
+      <fieldset><legend>${txt('deviceType')}</legend><div class="options">
+        ${devices.map(type => `<label class="device-option"><input type="radio" name="type" value="${type}"
+          ${cfg.type === type ? 'checked' : ''}><span>${ico(type === 'tv' || type === 'other' ? 'screen' : 'game')}
+          ${txt(type)}</span></label>`).join('')}
+      </div></fieldset><p>${txt('deviceFind')}</p>
+      ${formField('ip', 'deviceIp', cfg.ip, '192.168.1.25')}
+      <p class="field-note">${txt('useExisting')}</p>
+      <details ${dialogError === 'invalidDns' || dialogError === 'duplicateDns' ? 'open' : ''}><summary>DNS</summary>
+        <div class="form-pair">${formField('dns1', 'dnsPrimary', cfg.dns1)}${formField('dns2', 'dnsSecondary', cfg.dns2)}</div>
+        <p class="field-note">${txt('dnsHint')}</p>
+      </details>
+    </form>`;
+    footer = action('close', 'cancel', 'quiet') + action('next', 'next', 'primary', '', !!busyAction);
+  } else if (stage === 2) {
+    const canStart = Boolean(network?.tunnel && network?.lan && session.available && session.phase !== 'recovery' && !network.forwarding);
+    body = `<p>${txt(cfg.type + 'Guide')}</p>
+      <dl class="device-values">${detailsForDevice().map(([label, value]) => `<div><dt>${txt(label)}</dt><dd>
+        ${bdi(value)}<button type="button" class="icon-button" data-action="copy-value" data-value="${safe(value)}"
+        aria-label="${txt('copy')} ${txt(label)}">${ico('copy')}</button></dd></div>`).join('')}</dl>
+      <p>${txt(isLive ? 'activeHint' : 'startHint')}</p>
+      ${!session.available ? `<p class="notice warning">${txt('helperCopy')}</p>${action('install', 'install', 'quiet', 'plus', !!busyAction)}
+        ${action('refresh', 'refresh', 'quiet', 'refresh', scanning)}` : ''}
+      ${!network?.tunnel ? `<p class="notice warning">${txt('waitingTunnel')}</p>` : ''}
+      ${!isLive && network?.forwarding ? `<p class="notice warning">${txt('forwardingInUse')}</p>` : ''}
+      ${session.phase === 'recovery' ? `<p class="notice warning">${txt('recoveryRequired')}</p>` : ''}`;
+    footer = action(isLive ? 'copy-config' : 'back', isLive ? 'copySettings' : 'back', 'quiet',
+      isLive ? 'copy' : '', !!busyAction) +
+      (isLive ? action('verify-step', 'verificationStep', 'primary', 'check') : action('start', 'start', 'primary', 'route', !canStart || !!busyAction));
+  } else {
+    body = `<p>${txt('verifyHint')}</p><dl>${row('hostIp', egress?.ip)}</dl>
+      <p class="field-note">${txt('exitCopy')}</p>
+      ${action('egress', 'ipTest', 'quiet', 'globe', !!busyAction)}
+      <form id="verify-form" novalidate>${formField('consoleIp', 'devicePublicIPv4', cfg.consoleIp || '')}
+      </form>
+      ${match ? `<p role="status" class="notice ${match.same ? 'success' : 'warning'}">${txt(match.same ?
+        'verificationMatch' : 'verificationMismatch')}</p>` : ''}`;
+    footer = action('back', 'back', 'quiet') + action(match?.same ? 'close' : 'compare', match?.same ? 'done' : 'manualCheck', 'primary', 'check', !!busyAction);
+  }
+  wizard.innerHTML = `<div class="dialog-head"><div><ol class="steps" aria-label="${txt('setupTitle')}">
+    ${['deviceStep', 'settingsStep', 'verificationStep'].map((step, index) => `<li ${index + 1 === stage ? 'aria-current="step"' : ''}
+      class="${index + 1 <= stage ? 'reached' : ''}"><span>${new Intl.NumberFormat(lang).format(index + 1)}</span>${txt(step)}</li>`).join('')}</ol>
+    <h2 tabindex="-1" id="setup-title">${txt(setupTitle)}</h2></div>
+    <button class="icon-button" data-action="close" aria-label="${txt('close')}" ${busyAction === 'start' ? 'disabled' : ''}>${ico('close')}</button></div>
+    <div class="dialog-body">${body}${dialogError ? `<p role="alert" class="notice warning">${txt(dialogError)}</p>` : ''}</div>
+    <div class="dialog-foot">${footer}</div><div class="dialog-toast" id="dialog-toast" role="status"></div>`;
+  if (focusTitle) $('#setup-title').focus();
+}
+
+function showWizard(step, trigger) {
+  dialogTrigger = trigger?.dataset.action;
+  cfg = { ...(profile || { type: 'xbox', ip: '', dns1: '1.1.1.1', dns2: '1.0.0.1' }) };
+  stage = step;
+  dialogError = '';
+  renderWizard();
+  wizard.showModal();
+  $('#setup-title').focus();
+}
+
+function setStage(next) {
+  stage = next;
+  dialogError = '';
+  renderWizard(true);
+}
+
+async function refresh(force = false) {
+  if (scanning) return;
+  scanning = true;
+  if (force) render();
+  try {
+    const [seen, state] = await Promise.all([desktop?.inspect(), desktop?.status()]);
+    const nextError = seen?.error ?? (seen ? '' : 'unsupported');
+    const changed = JSON.stringify(seen) !== JSON.stringify(network) || JSON.stringify(state) !== JSON.stringify(session)
+      || loading || networkError !== nextError;
+    if (egress && (seen?.route !== egress.route || seen?.tunnel?.ip !== (egress.tunnelIP ?? undefined)
+      || seen?.lan?.ip !== (egress.localIP ?? undefined))) {
+      egress = null;
+      match = null;
+    }
+    const previous = session;
+    if (seen && !seen.error) network = seen;
+    else if (nextError) network = null;
+    networkError = nextError;
+    session = state?.phase ? state : { phase: 'idle', available: false };
+    if (previous.revision !== session.revision || session.phase !== 'running') match = null;
+    loading = false;
+    if (previous.phase === 'running' && session.phase === 'paused') announce(t('pausedCopy'));
+    if (force || changed) {
+      scanning = false;
+      render();
+      if (wizard.open && stage !== 1 && (changed || force)) renderWizard();
+    }
+  } catch {
+    loading = false;
+    networkError = 'systemError';
+    render();
+  } finally { scanning = false; }
+}
+
+function capture(formName = 'device-form') {
+  const form = document.getElementById(formName);
+  if (!form) return;
+  Object.assign(cfg, Object.fromEntries(new FormData(form)));
+}
+
+function validPublicInput(input) {
+  const parts = input.trim().replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15)).split('.');
+  if (parts.length !== 4 || parts.some(part => !/^(?:0|[1-9][0-9]{0,2})$/.test(part) || Number(part) > 255)) return null;
+  return parts.join('.');
+}
+
+async function task(name, operation) {
+  if (busyAction) return null;
+  if (wizard.open) capture(stage === 1 ? 'device-form' : 'verify-form');
+  busyAction = name;
+  render();
+  if (wizard.open) renderWizard();
+  let result;
+  try { result = await operation() ?? { error: 'systemError' }; }
+  catch { result = { error: 'systemError' }; }
+  busyAction = '';
+  if (result.error) {
+    if (wizard.open) dialogError = result.error;
+    else announce(t(result.error));
+  }
+  render();
+  if (wizard.open) {
+    renderWizard();
+    if (result.error) {
+      const error = wizard.querySelector('[role="alert"]');
+      error.tabIndex = -1;
+      error.focus();
+    }
+  }
+  return result;
+}
+
+async function navigate(name) {
+  if (!Object.hasOwn(navigation, name)) return;
+  if (page === name) return;
+  page = name;
+  render();
+  $('#main').focus();
+}
+
+async function handle(name, button) {
+  if (name.startsWith('nav-')) return navigate(name.slice(4));
+  if (['set-en', 'set-fa', 'toggle-lang'].includes(name)) {
+    lang = name === 'toggle-lang' ? (lang === 'en' ? 'fa' : 'en') : name.slice(4);
+    save('lang', lang);
+    render();
+    return;
+  }
+  if (name === 'refresh') return refresh(true);
+  if (name === 'toggle-updates') return acceptUpdateState(await desktop.updatePreference(!updateState.enabled));
+  if (name === 'update-check') return acceptUpdateState(await desktop.updateCheck());
+  if (name === 'open-releases') return task(name, () => desktop.openReleases());
+  if (name.startsWith('community-')) return task(name, () => desktop.openCommunity(name.slice(10)));
+  if (name === 'open-wallet' && selectedRoute) return task(name, () => desktop.openCommunity('wallet-' + selectedRoute));
+  if (name === 'copy-donation') {
+    const route = receiveRoutes.find(item => item.id === selectedRoute);
+    if (route) {
+      const result = await desktop.copy(route.address);
+      announce(t(result?.ok ? 'copied' : 'systemError'));
+    }
+    return;
+  }
+  if (name === 'hotspot') return task(name, () => desktop.hotspot());
+  if (name === 'open-setup') {
+    if (supported) showWizard(session.phase === 'running' && profile ? 2 : 1, button);
+    return;
+  }
+  if (name === 'open-verify' && profile && session.phase === 'running') return showWizard(3, button);
+  if (name === 'close' && busyAction !== 'start') return wizard.close();
+  if (name === 'back') return setStage(stage - 1);
+  if (name === 'verify-step') return setStage(3);
+  if (name === 'forget' && session.phase !== 'running') {
+    profile = null;
+    save('device', null);
+    render();
+    announce(t('forgotten'));
+    return;
+  }
+  if (name === 'next') {
+    capture();
+    dialogError = '';
+    const validated = await task(name, () => desktop.validate(cfg));
+    if (validated && !validated.error) {
+      cfg = { ...cfg, ip: validated.ip, dns1: validated.dns1, dns2: validated.dns2 };
+      setStage(2);
+    }
+    return;
+  }
+  if (name === 'start') {
+    dialogError = '';
+    const result = await task(name, () => desktop.start({ ip: cfg.ip, dns1: cfg.dns1, dns2: cfg.dns2,
+      local: network.lan?.ip, tunnel: network.tunnel?.name }));
+    if (result?.ok) {
+      profile = { type: cfg.type, ip: cfg.ip, dns1: cfg.dns1, dns2: cfg.dns2 };
+      save('device', profile);
+      match = null;
+      egress = null;
+      await refresh(true);
+      announce(t('started'));
+    }
+    return;
+  }
+  if (name === 'stop' || name === 'recover') {
+    const result = await task(name, () => desktop[name]());
+    await refresh(true);
+    if (result?.ok) announce(t(name === 'stop' ? 'stopped' : 'restored'));
+    return;
+  }
+  if (name === 'install') {
+    const result = await task(name, () => desktop.install());
+    if (result?.ok) announce(t('installerOpened'));
+    return;
+  }
+  if (name === 'egress' || name === 'speed') {
+    dialogError = '';
+    const result = await task(name, () => desktop[name]());
+    if (result && !result.error) {
+      if (name === 'egress') {
+        egress = result;
+        match = null;
+      } else {
+        speed = result;
+      }
+      render();
+      if (wizard.open) renderWizard();
+    }
+    return;
+  }
+  if (name === 'compare') {
+    capture('verify-form');
+    const device = validPublicInput(cfg.consoleIp || '');
+    dialogError = !device ? 'invalidDevice' : !egress ? 'matchNeedsHost' : session.phase !== 'running' ? 'routeChanged' : '';
+    match = dialogError ? null : { same: device === egress.ip, revision: session.revision };
+    render();
+    renderWizard();
+    wizard.querySelector('[role="status"], [role="alert"]')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (name.startsWith('copy-')) {
+    const summary = [
+      t('report'), t('sameWifi') + ' · ' + t(network?.lan ? 'present' : 'absent'),
+      t('source') + ' · ' + t(network?.tunnel ? 'present' : 'absent'), t(statusView()[0])
+    ].join('\n');
+    const value = name === 'copy-value' ? button.dataset.value : name === 'copy-config'
+      ? detailsForDevice().map(([label, address]) => t(label) + '  ' + address).join('\n') : summary;
+    try {
+      const result = await desktop.copy(value);
+      announce(t(result?.ok ? 'copied' : 'systemError'));
+    } catch { announce(t('systemError')); }
+  }
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button[data-action]');
+  if (button) void handle(button.dataset.action, button);
+});
+wizard.addEventListener('input', event => {
+  if (event.target.name) cfg[event.target.name] = event.target.value;
+});
+wizard.addEventListener('submit', event => {
+  event.preventDefault();
+  void handle(event.target.id === 'device-form' ? 'next' : 'compare');
+});
+wizard.addEventListener('cancel', event => {
+  if (busyAction === 'start') event.preventDefault();
+});
+wizard.addEventListener('close', () => {
+  cfg = null;
+  if (dialogTrigger) document.querySelector(`[data-action="${CSS.escape(dialogTrigger)}"]`)?.focus();
+});
+function acceptUpdateState(value) {
+  if (!value || typeof value.phase !== 'string') return;
+  updateState = value;
+  const overlay = $('#update-overlay');
+  if (value.phase === 'installing') {
+    overlay.innerHTML = `<img src="assets/mark.png" width="54" height="54" alt=""><h2 id="update-overlay-title">
+      ${txt('updateInstalling')}</h2><progress aria-label="${txt('updateInstalling')}"></progress>`;
+    if (!overlay.open) overlay.showModal();
+  } else if (overlay.open) overlay.close();
+  if (page === 'settings') render();
+}
+$('#update-overlay').addEventListener('cancel', event => event.preventDefault());
+document.addEventListener('change', event => {
+  if (event.target.id !== 'donation-route') return;
+  selectedRoute = event.target.value;
+  render();
+  $('#donation-route')?.focus({ preventScroll: true });
+});
+desktop?.onUpdate?.(acceptUpdateState);
+desktop?.updateStatus?.().then(acceptUpdateState).catch(() => {});
+desktop?.supportRoutes?.().then(routes => {
+  if (Array.isArray(routes)) receiveRoutes = routes;
+  if (page === 'support') render();
+}).catch(() => {});
+render();
+void refresh();
+setInterval(() => { if (!document.hidden && !busyAction) void refresh(); }, 4000);

@@ -1,0 +1,51 @@
+name: Verify and package
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install chromium
+      - run: npm run test:ui
+      - if: runner.os == 'macOS'
+        run: bash tools/test-native.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - if: runner.os == 'macOS'
+        run: npm run package:mac
+      - if: runner.os == 'Windows'
+        run: |
+          python tools/draw-assets.py
+          npm run package:win
+          Get-ChildItem release\*-Setup.exe | ForEach-Object {
+            $hash = (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Add-Content release\SHA256SUMS-Windows.txt
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Polwave-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/Polwave-*-macOS-Universal.zip
+            release/*Setup.exe
+            release/SHA256SUMS-*.txt
