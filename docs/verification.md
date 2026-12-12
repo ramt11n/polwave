@@ -68,7 +68,7 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 - Browser tests cover the prominent Start and Stop controls, saving two different devices, live pause and removal, UI persistence, the TV Wi-Fi test, and the laptop TLS/forwarding displays. The HTTP probe accepts only the designated device address, method, and path.
 - Physical traffic forwarding on the TV, live ExpressVPN Lightway/WireGuard/OpenVPN forwarding, and multiplayer and leak behavior remain pending. A provider displayed by macOS does not establish that it accepts forwarded traffic.
 
-## 0.3.2 Mac download preview
+## 0.3.2 Stable Mac release
 
 - Both DMGs mounted and passed checksum, architecture, bundle integrity, and embedded network helper checks.
 - The app copied from the Apple Silicon DMG launched and read the Wi-Fi and VPN route. The Intel build also launched and passed the route check through Rosetta. A launch on physical Intel hardware remains pending.
@@ -79,3 +79,8 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 - The macOS and Windows GitHub Actions jobs passed the unit and UI suites and produced installers. The UI tests cover English and Persian, keyboard and accessibility checks, optional public DNS, and preserving an active sharing session in the test fixture.
 - Apple Silicon and Intel DMGs passed image and SHA-256 verification. The packaged apps launched on an Apple Silicon Mac, with the Intel build running through Rosetta. Both completed the FC 27 DNS probe against a live VPN and returned the same gateway status before and after the probe.
 - A physical Xbox FC 27 login and match, a physical Intel Mac launch, and an interactive Windows installation require device tests. [Build results](https://github.com/ramt11n/polwave/actions/runs/49036127920)
+
+## 0.3.4 Update channels
+
+- macOS and Windows automation verified the preview selector, version ordering, tag matching, signature checks and status messages. The Apple Silicon, Intel, universal Mac and Windows packages passed the release staging checks. [Automated tests](https://github.com/ramt11n/polwave/actions/runs/49041586121) · [Release staging](https://github.com/ramt11n/polwave/actions/runs/49041681170)
+- An isolated copy of the packaged 0.3.2 Apple Silicon app installed 0.3.4 at its existing path using the exact signed release archive. The test supplied the signed GitHub files from local disk and ran the real updater and replacement worker. Its Persian language setting and automatic-update preference persisted. The preview switch was off by default and persisted when enabled.
