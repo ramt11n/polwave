@@ -36,7 +36,9 @@ Share your Mac’s existing VPN with an Xbox, PlayStation, TV, or other devices 
 
 [Full macOS and Windows setup guide](docs/setup.md) · [Smart TV and VPN troubleshooting](docs/connection-checks.md) · [راهنمای نصب و راه‌اندازی فارسی](docs/setup.fa.md)
 
-[![Polwave connection dashboard with a VPN, Mac, and receiving device](docs/images/connection.png)](docs/images/connection.png)
+[![Polwave connection dashboard with Shadowrocket, an active TV, and a paused Xbox](docs/images/connection.png)](docs/images/connection.png)
+
+Example session with one device enabled and one paused.
 
 ## Updates
 

@@ -14,20 +14,21 @@ async function capturePreviews() {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     await page.addInitScript(routes => {
       const tunnel = { name: 'utun4', ip: '198.18.0.1' };
+      const demoSession = sessionStorage.getItem('polwave.preview-session') === 'active';
       window.bridge = {
         platform: 'darwin',
         inspect: async () => ({
           platform: 'mac', lan: { name: 'en0', ip: '192.168.10.8', mask: '255.255.255.0', router: '192.168.10.1' },
-          tunnel, route: tunnel.name, tunnels: [tunnel], split: false, ipv6: true, forwarding: false
+          tunnel, route: tunnel.name, tunnels: [tunnel], split: false, ipv6: true, forwarding: demoSession,
+          provider: { name: 'Shadowrocket', confirmed: true }
         }),
-        status: async () => ({ phase: 'idle', available: true }),
+        status: async () => demoSession ? { phase: 'running', available: true, owned: true }
+          : { phase: 'idle', available: true },
         supportRoutes: async () => routes
       };
     }, routes);
     await page.goto(url);
     await page.getByText('Ready to set up', { exact: true }).waitFor();
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: path.join(output, 'connection.png'), animations: 'disabled' });
     await page.getByRole('button', { name: 'Change language to Persian' }).click();
     await page.getByRole('button', { name: 'راه‌اندازی دستگاه', exact: true }).first().click();
     await page.evaluate(() => document.fonts.ready);
@@ -39,6 +40,19 @@ async function capturePreviews() {
     await page.getByRole('img', { name: /Trust Wallet receiving QR/ }).evaluate(image => image.decode());
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.join(output, 'support.png'), animations: 'disabled' });
+
+    await page.evaluate(() => {
+      localStorage.setItem('polwave.devices', JSON.stringify([
+        { id: 'preview-tv', type: 'tv', name: 'Living room TV', ip: '192.168.10.26', dns1: '1.1.1.1', dns2: '1.0.0.1', enabled: true },
+        { id: 'preview-xbox', type: 'xbox', name: 'Xbox', ip: '192.168.10.31', dns1: '1.1.1.1', dns2: '1.0.0.1', enabled: false }
+      ]));
+      sessionStorage.setItem('polwave.preview-session', 'active');
+    });
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.reload();
+    await page.getByRole('button', { name: 'Stop sharing', exact: true }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: path.join(output, 'connection.png'), animations: 'disabled' });
   } finally {
     await browser.close();
   }
