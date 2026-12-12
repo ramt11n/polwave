@@ -45,8 +45,8 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 
 | Check | Result |
 | --- | --- |
-| JavaScript model and translation suite | 7 passed |
-| Chromium behavior and accessibility suite | 7 passed |
+| JavaScript model, translation, local device check, and update trust suite | 15 passed |
+| Chromium behavior and accessibility suite | 11 passed |
 | Swift validation, rule generation and rollback suite | Passed |
 | Live Apple Silicon desktop launch and native route reading | Passed |
 | Mac installer contents, signature integrity checks and digest | Passed |
@@ -63,7 +63,7 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 
 ## 0.3.0 gateway and TV diagnostics
 
-- Live route inspection on the development Mac matched the connected Shadowrocket network service to the active tunnel. The service reported a synthetic endpoint, so only its public exit region is eligible for display.
+- Live route inspection on the development Mac matched the connected Shadowrocket network service to the active tunnel. The laptop DNS check and both certificate-validating HTTPS checks passed. The exit lookup returned a region and country. The VPN service reported a synthetic endpoint, so server-region lookup stayed unavailable.
 - Multi-device PF rules passed the host’s no-action parser. Swift tests exercised two-device NAT, per-device pause, source-specific state invalidation, retained rules for the other receiver, and safe refusal to alter competing NAT.
 - Browser tests cover the prominent Start and Stop controls, saving two different devices, live pause and removal, UI persistence, the TV Wi-Fi test, and the laptop TLS/forwarding displays. The HTTP probe accepts only the designated device address, method, and path.
 - Physical traffic forwarding on the TV, live ExpressVPN Lightway/WireGuard/OpenVPN forwarding, and multiplayer and leak behavior remain pending. A provider displayed by macOS does not establish that it accepts forwarded traffic.
