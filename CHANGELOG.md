@@ -1,12 +1,18 @@
 # Changelog
 
+## 0.3.4 · Update channels
+
+- Stable checks show their channel. Enable **Include preview releases** to check stable and preview releases together.
+- Authenticated preview packages update in place. The update panel opens the exact GitHub release when a manual installer is required.
+- Signed update packages deliver this release to existing installations, including 0.3.2.
+
 ## 0.3.3 · Gaming diagnostics preview
 
 - Bilingual Gaming profiles for FC 27, Fortnite, Rocket League, Apex Legends and Call of Duty / Warzone.
 - Publisher status and troubleshooting links, with guidance for Xbox multiplayer checks and comparing connections in Iran.
 - Optional Cloudflare and Quad9 comparison over the active Mac VPN. DNS probes leave existing sharing, network settings and console DNS alone.
 
-## 0.3.2 · Mac download preview
+## 0.3.2 · Stable Mac release
 
 - Apple Silicon and Intel DMGs with bilingual first-open instructions.
 - The project site explains Mac processor selection and the one-time approval macOS may request.

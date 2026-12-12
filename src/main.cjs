@@ -113,8 +113,9 @@ register('gameCheck', async input => {
 register('updateStatus', updates.snapshot);
 register('updateCheck', () => updates.check(true));
 register('updatePreference', updates.setEnabled);
+register('updatePreviews', updates.setIncludePreviews);
 register('openReleases', async () => {
-  await shell.openExternal(updates.manualDownload);
+  await shell.openExternal(updates.manualDownload());
   return { ok: true };
 });
 register('stop', gateway.stop);

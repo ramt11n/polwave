@@ -16,7 +16,7 @@ case "$target" in
 esac
 mode="${POLWAVE_MAC_SIGNING:-development}"
 case "$mode" in
-  development|preview) ;;
+  development|preview|adhoc) ;;
   distribution)
     : "${POLWAVE_MAC_APP_IDENTITY:?Set the Developer ID Application identity}"
     : "${POLWAVE_MAC_INSTALLER_IDENTITY:?Set the Developer ID Installer identity}"
@@ -90,12 +90,12 @@ if [[ "${POLWAVE_MAC_APP_ONLY:-0}" == 1 ]]; then exit 0; fi
 ditto "$app" "$staging/Polwave.app"
 if [[ ! -L "$staging/Applications" ]]; then ln -s /Applications "$staging/Applications"; fi
 cp tools/Start-Here.txt "$staging/Start Here.txt"
-if [[ "$mode" == preview ]]; then
+if [[ "$mode" == preview || "$mode" == adhoc ]]; then
   cat >> "$staging/Start Here.txt" <<'EOF'
 
 FIRST OPEN ON macOS
 
-This preview has not been notarized by Apple. Only approve the copy you
+Apple has not notarized this build. Only approve the copy you
 downloaded from the official ramt11n/polwave GitHub release and trust.
 If macOS says it cannot verify Polwave, dismiss the alert and open
 System Settings → Privacy & Security → Open Anyway. Confirm Open.
@@ -105,7 +105,7 @@ https://github.com/ramt11n/polwave/blob/main/docs/setup.md
 
 اولین اجرا روی مک
 
-این نسخهٔ آزمایشی به تأیید اپل نرسیده است. فقط نسخه‌ای را تأیید کنید که
+این نسخه به تأیید اپل نرسیده است. فقط نسخه‌ای را تأیید کنید که
 از انتشار رسمی ramt11n/polwave در گیت‌هاب گرفته‌اید و به آن اعتماد دارید.
 اگر مک گفت نمی‌تواند برنامه را تأیید کند، پیام را ببندید و در تنظیمات
 سیستم به Privacy & Security بروید. Open Anyway و سپس Open را بزنید.

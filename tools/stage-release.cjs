@@ -10,17 +10,27 @@ const { assetName } = require('../src/release-feed.cjs');
 const exec = promisify(execFile);
 
 async function checkMacRelease(directory, files) {
-  if (process.platform !== 'darwin') throw new Error('Public release staging requires macOS to validate the notarization tickets.');
+  if (process.platform !== 'darwin') throw new Error('Public release staging requires macOS to validate the apps.');
+  const adHoc = process.env.POLWAVE_MAC_SIGNING === 'adhoc';
   for (const [source] of files) {
     const file = path.join(directory, source);
-    if (source.endsWith('.dmg')) await exec('/usr/bin/xcrun', ['stapler', 'validate', file]);
+    if (source.endsWith('.dmg')) {
+      if (adHoc) await exec('/usr/bin/hdiutil', ['verify', file]);
+      else await exec('/usr/bin/xcrun', ['stapler', 'validate', file]);
+    }
     if (!source.endsWith('.zip')) continue;
     const staging = await fs.mkdtemp(path.join(os.tmpdir(), 'polwave-release-check-'));
     try {
       await exec('/usr/bin/ditto', ['-x', '-k', file, staging]);
       const app = path.join(staging, 'Polwave.app');
-      await exec('/usr/bin/xcrun', ['stapler', 'validate', app]);
-      await exec('/usr/sbin/spctl', ['--assess', '--type', 'execute', app]);
+      await exec('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
+      const { stdout } = await exec('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-',
+        path.join(app, 'Contents', 'Info.plist')]);
+      if (stdout.trim() !== version) throw new Error('Unexpected packaged version: ' + source);
+      if (!adHoc) {
+        await exec('/usr/bin/xcrun', ['stapler', 'validate', app]);
+        await exec('/usr/sbin/spctl', ['--assess', '--type', 'execute', app]);
+      }
     } finally { await fs.rm(staging, { recursive: true, force: true }); }
   }
 }

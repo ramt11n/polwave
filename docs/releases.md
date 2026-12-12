@@ -1,6 +1,6 @@
 # Releases and automatic updates
 
-Polwave’s app version comes from `package.json` and is stamped into each packaged app. Stable releases use matching Git tags such as `v0.2.0`. The app queries only `ramt11n/polwave` for the latest stable manifest and compares numeric versions. Release tags select the exact download directory. The macOS DMG and Windows setup have stable links for people installing from the README.
+Polwave’s app version comes from `package.json` and is stamped into each packaged app. Releases use matching numeric Git tags such as `v0.3.4`. GitHub’s prerelease flag sets the channel. The app checks only `ramt11n/polwave`, compares numeric versions and uses the selected tag for downloads. Stable downloads also have permanent links from the README.
 
 ## Trust and installation
 
@@ -14,6 +14,8 @@ On Windows, Polwave uses the verified full NSIS installer in silent update mode 
 
 Updates check on launch and every six hours while enabled. The app waits for an active Mac sharing session to end before it applies a downloaded update. User preferences and network configuration remain outside the app bundle.
 
+The default is stable. **Settings → App updates → Include preview releases** adds previews to manual and automatic checks. A preview with a signed, compatible update package installs in place. A preview with a standalone installer opens its own GitHub release page for a manual installation.
+
 ## Publish a version
 
 1. Update `package.json` and `package-lock.json` together with `npm version patch --no-git-tag-version` or the appropriate version increment. Update the changelog and bilingual release notes. Test and commit the changes.
@@ -22,6 +24,8 @@ Updates check on launch and every six hours while enabled. The app waits for an 
 4. Tag the exact tested commit with `vX.Y.Z` and publish one GitHub Release with the complete staged directory. Mark stable releases as latest. Never replace a released executable without a new version.
 5. On a clean test installation of the previous release, verify the update path, retained settings, and release version. A separate physical console test is needed for gateway changes.
 
-## Mac preview downloads
+## Mac releases without Developer ID
 
-Set `POLWAVE_MAC_SIGNING=preview` when building a manual Mac preview. It creates a clearly labelled DMG with first-open instructions. Attach Apple Silicon and Intel DMGs and their SHA-256 checksums to a GitHub prerelease. Keep the stable update feed for release artifacts that pass the release checks. [Mac setup guide](setup.md#macos-13-and-later)
+Set `POLWAVE_MAC_SIGNING=adhoc` when building a release without Developer ID. It creates DMGs with first-open instructions and ZIPs for the updater. Run staging with the same mode to verify image integrity, the app bundles’ ad hoc signatures and their versions. Sign the verified packages with the pinned Polwave update key. The Mac updater preserves the Team ID of an existing Developer ID installation. That installation needs a new build from the same Apple team.
+
+Use `POLWAVE_MAC_SIGNING=preview` for stand-alone preview DMGs. For a prerelease with in-place updates, build and verify the full set of packages as above, attach the signed manifests and mark the GitHub release as a prerelease. [Mac setup guide](setup.md#macos-13-and-later)

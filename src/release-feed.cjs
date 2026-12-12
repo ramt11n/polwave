@@ -4,6 +4,7 @@ const { pipeline } = require('node:stream/promises');
 const { createWriteStream } = require('node:fs');
 
 const repository = 'https://github.com/ramt11n/polwave';
+const releasesAPI = 'https://api.github.com/repos/ramt11n/polwave/releases';
 const hosts = new Set(['github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com']);
 const versionPattern = /^(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})$/;
 const maxAsset = 512 * 1024 * 1024;
@@ -74,24 +75,61 @@ async function githubResponse(url, { signal, request = fetch } = {}) {
   throw new Error('Update redirect limit exceeded');
 }
 
-async function fetchManifest(key, request, platform) {
-  const body = await githubResponse(repository + '/releases/latest/download/' + manifestName(platform), {
-    signal: AbortSignal.timeout(18000), request
-  }).catch(error => {
-    // Older releases only have the shared feed. Its version can still establish that this app is current.
-    if (error.status !== 404 || manifestName(platform) === manifestName()) throw error;
-    return githubResponse(repository + '/releases/latest/download/' + manifestName(), {
-      signal: AbortSignal.timeout(18000), request
-    });
-  });
+async function boundedText(body, limit) {
   const chunks = [];
   let size = 0;
   for await (const chunk of Readable.fromWeb(body)) {
     size += chunk.length;
-    if (size > 65536) throw new Error('Update feed exceeded size limit');
+    if (size > limit) throw new Error('Update feed exceeded size limit');
     chunks.push(chunk);
   }
-  return verifiedManifest(Buffer.concat(chunks).toString('utf8'), key);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function findRelease(platform, includePreviews, request = fetch) {
+  const response = await request(releasesAPI + (includePreviews ? '?per_page=30' : '/latest'), {
+    signal: AbortSignal.timeout(15000), redirect: 'error',
+    headers: { Accept: 'application/vnd.github+json' }
+  });
+  if (response.status === 404 && !includePreviews) return null;
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new Error('GitHub releases unavailable');
+  }
+  const listing = JSON.parse(await boundedText(response.body, 1024 * 1024));
+  const candidates = includePreviews ? listing : [listing];
+  if (!Array.isArray(candidates)) throw new Error('Unexpected GitHub release list');
+  const compatible = [];
+  for (const release of candidates) {
+    const version = typeof release?.tag_name === 'string' && release.tag_name.startsWith('v') ? release.tag_name.slice(1) : '';
+    if (!versionPattern.test(version) || release.draft !== false || typeof release.prerelease !== 'boolean'
+        || (!includePreviews && release.prerelease) || !Array.isArray(release.assets)) continue;
+    const names = new Set(release.assets.filter(asset => asset?.state === 'uploaded').map(asset => asset.name));
+    const signed = names.has(manifestName(platform)) || names.has(manifestName());
+    const label = { 'mac-arm64': 'AppleSilicon', 'mac-x64': 'Intel' }[platform];
+    const installers = label ? [`Polwave-${version}-macOS-${label}-Preview.dmg`, `Polwave-${version}-macOS-${label}.dmg`,
+      `Polwave-macOS-${label}.dmg`, 'Polwave-macOS-Universal.dmg']
+      : [`Polwave-${version}-Windows-x64-Setup.exe`, assetName(platform, version)];
+    if (signed || installers.some(name => names.has(name))) compatible.push({ version, signed, preview: release.prerelease });
+  }
+  return compatible.sort((a, b) => compareVersion(b.version, a.version))[0] ?? null;
+}
+
+async function fetchManifest(key, request, platform, version) {
+  if (version !== undefined && !versionPattern.test(version)) throw new Error('Invalid release version');
+  const root = repository + (version === undefined ? '/releases/latest/download/' : '/releases/download/v' + version + '/');
+  const body = await githubResponse(root + manifestName(platform), {
+    signal: AbortSignal.timeout(18000), request
+  }).catch(error => {
+    // Older releases only have the shared feed. Its version can still establish that this app is current.
+    if (error.status !== 404 || manifestName(platform) === manifestName()) throw error;
+    return githubResponse(root + manifestName(), {
+      signal: AbortSignal.timeout(18000), request
+    });
+  });
+  const manifest = verifiedManifest(await boundedText(body, 65536), key);
+  if (version !== undefined && version !== manifest.version) throw new Error('Update version does not match the release');
+  return manifest;
 }
 
 async function downloadAsset(version, asset, destination, onProgress, request) {
@@ -118,4 +156,4 @@ async function downloadAsset(version, asset, destination, onProgress, request) {
   if (done !== asset.size || hash.digest('hex') !== asset.sha256) throw new Error('Update checksum mismatch');
 }
 
-module.exports = { repository, compareVersion, assetName, manifestName, verifiedManifest, githubResponse, fetchManifest, downloadAsset };
+module.exports = { repository, compareVersion, assetName, manifestName, verifiedManifest, githubResponse, findRelease, fetchManifest, downloadAsset };

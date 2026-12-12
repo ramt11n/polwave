@@ -5,9 +5,8 @@ const crypto = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const exec = promisify(execFile);
-const { repository, compareVersion, fetchManifest, downloadAsset } = require('./release-feed.cjs');
+const { repository, compareVersion, findRelease, fetchManifest, downloadAsset } = require('./release-feed.cjs');
 
-const manualDownload = repository + '/releases/latest';
 const interval = 6 * 60 * 60 * 1000;
 
 async function launch(command, args) {
@@ -25,17 +24,19 @@ function createUpdater({ app, safeToInstall, publish }) {
   const mac = process.platform === 'darwin';
   const platform = mac && supportedArchitecture ? `mac-${process.arch}`
     : process.platform === 'win32' && process.arch === 'x64' ? 'win-x64' : null;
-  let state = { phase: 'idle', version: runningVersion, enabled: true };
+  let state = { phase: 'idle', version: runningVersion, enabled: true, includePreviews: false };
   let busy = false;
   let scheduler;
   let retry;
   let pending;
   let preferenceFile;
   let previousInstall;
+  let preferenceWrites = Promise.resolve();
 
   const snapshot = () => ({ ...state });
+  const manualDownload = () => repository + '/releases' + (state.phase === 'manual' ? '/tag/v' + state.available : '');
   function reflect(phase, detail = {}) {
-    state = { enabled: state.enabled, phase, version: runningVersion, ...detail };
+    state = { enabled: state.enabled, includePreviews: state.includePreviews, phase, version: runningVersion, ...detail };
     publish(snapshot());
   }
 
@@ -71,14 +72,14 @@ function createUpdater({ app, safeToInstall, publish }) {
       return;
     }
     if (!await safeToInstall()) {
-      reflect('waiting', { available: pending.version });
+      reflect('waiting', { available: pending.version, preview: pending.preview });
       retry = setTimeout(() => { void install(); }, 6000);
       retry.unref();
       return;
     }
     busy = true;
-    const { directory, location, assetPath, version } = pending;
-    reflect('installing', { available: version });
+    const { directory, location, assetPath, version, preview } = pending;
+    reflect('installing', { available: version, preview });
     try {
       if (mac) {
         const candidate = path.join(directory, 'Polwave.app');
@@ -129,29 +130,47 @@ function createUpdater({ app, safeToInstall, publish }) {
     }
     if (busy || pending || (!manual && !state.enabled)) return snapshot();
     busy = true;
+    const includePreviews = state.includePreviews;
     let directory;
     try {
       reflect('checking');
-      const key = await fs.readFile(path.join(__dirname, 'update-public.pem'), 'utf8');
-      const feed = await fetchManifest(key, undefined, platform);
-      if (compareVersion(feed.version, runningVersion) <= 0) {
+      const release = await findRelease(platform, includePreviews).catch(error => {
+        if (includePreviews) throw error;
+        return null;
+      });
+      if (release && compareVersion(release.version, runningVersion) <= 0) {
         reflect('current');
         return snapshot();
       }
-      const asset = feed.assets[platform];
+      let feed;
+      if (!release || release.signed) {
+        const key = await fs.readFile(path.join(__dirname, 'update-public.pem'), 'utf8');
+        feed = await fetchManifest(key, undefined, platform, release?.version);
+      }
+      const version = release?.version ?? feed.version;
+      const preview = release?.preview === true;
+      if (preview && !state.includePreviews) {
+        reflect('idle');
+        return snapshot();
+      }
+      if (compareVersion(version, runningVersion) <= 0) {
+        reflect('current');
+        return snapshot();
+      }
+      const asset = feed?.assets[platform];
       let location;
       try { location = await installationLocation(); } catch { /* A manual install remains available. */ }
       if (!asset || !location) {
-        reflect('manual', { available: feed.version });
+        reflect('manual', { available: version, preview });
         return snapshot();
       }
       const base = mac ? path.dirname(location) : app.getPath('temp');
       directory = await fs.mkdtemp(path.join(base, '.polwave-update-'));
       if (process.platform !== 'win32') await fs.chmod(directory, 0o700);
       const assetPath = path.join(directory, asset.name);
-      await downloadAsset(feed.version, asset, assetPath, percent =>
-        reflect('downloading', { available: feed.version, percent }));
-      pending = { directory, location, assetPath, asset, version: feed.version, manual };
+      await downloadAsset(version, asset, assetPath, percent =>
+        reflect('downloading', { available: version, preview, percent }));
+      pending = { directory, location, assetPath, asset, version, preview, manual };
       directory = null;
     } catch {
       reflect('error');
@@ -163,13 +182,20 @@ function createUpdater({ app, safeToInstall, publish }) {
     return snapshot();
   }
 
-  async function setEnabled(value) {
+  function setPreference(name, value) {
     if (typeof value !== 'boolean') return snapshot();
-    await fs.writeFile(preferenceFile, JSON.stringify({ enabled: value }), { mode: 0o600 });
-    state.enabled = value;
-    publish(snapshot());
-    if (value) void check();
-    return snapshot();
+    const operation = preferenceWrites.catch(() => {}).then(async () => {
+      if (name === 'includePreviews' && (busy || pending)) return snapshot();
+      const preferences = { enabled: state.enabled, includePreviews: state.includePreviews, [name]: value };
+      await fs.writeFile(preferenceFile, JSON.stringify(preferences), { mode: 0o600 });
+      Object.assign(state, preferences);
+      if (name === 'includePreviews' && !busy && !pending) reflect('idle');
+      else publish(snapshot());
+      if (state.enabled) void check();
+      return snapshot();
+    });
+    preferenceWrites = operation;
+    return operation;
   }
 
   async function start() {
@@ -194,6 +220,7 @@ function createUpdater({ app, safeToInstall, publish }) {
     try {
       const preferences = JSON.parse(await fs.readFile(preferenceFile, 'utf8'));
       if (typeof preferences.enabled === 'boolean') state.enabled = preferences.enabled;
+      if (typeof preferences.includePreviews === 'boolean') state.includePreviews = preferences.includePreviews;
     } catch { /* Default to checking for updates. */ }
     if (!app.isPackaged || !platform) return;
     const startup = setTimeout(() => { void check(); }, 8500);
@@ -202,7 +229,9 @@ function createUpdater({ app, safeToInstall, publish }) {
     scheduler.unref();
   }
 
-  return { start, check, setEnabled, snapshot, manualDownload, dispose: () => { clearInterval(scheduler); clearTimeout(retry); } };
+  return { start, check, setEnabled: value => setPreference('enabled', value),
+    setIncludePreviews: value => setPreference('includePreviews', value), snapshot, manualDownload,
+    dispose: () => { clearInterval(scheduler); clearTimeout(retry); } };
 }
 
 module.exports = { createUpdater };

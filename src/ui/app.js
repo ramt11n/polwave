@@ -44,7 +44,7 @@ let busyAction = '';
 let networkError = '';
 let toastTimer;
 let dialogTrigger;
-let updateState = { phase: 'idle', enabled: true };
+let updateState = { phase: 'idle', enabled: true, includePreviews: false };
 let receiveRoutes = [];
 let selectedRoute = '';
 const supported = desktop?.platform === 'darwin';
@@ -298,17 +298,22 @@ function gamingResults(game) {
 }
 
 function updatesPanel() {
-  const phase = 'update' + updateState.phase[0].toUpperCase() + updateState.phase.slice(1);
+  const phase = updateState.phase === 'current' && updateState.includePreviews ? 'updateCurrentPreviews'
+    : 'update' + updateState.phase[0].toUpperCase() + updateState.phase.slice(1);
   const waiting = ['checking', 'downloading', 'installing', 'waiting'].includes(updateState.phase);
   return `<section class="surface info-card update-panel">${panelTitle('refresh', 'updates')}
     <p>${txt('updateAutoHelp')}</p><dl>${row('updateVersion', updateState.version)}</dl>
     <div class="update-control">
       <button type="button" class="button quiet" data-action="toggle-updates" aria-label="${txt('updateAuto')}"
         aria-pressed="${updateState.enabled}">${txt(updateState.enabled ? 'updateOn' : 'updateOff')}</button>
+      <button type="button" class="button quiet" data-action="toggle-previews" aria-pressed="${updateState.includePreviews}"
+        aria-describedby="preview-update-help" ${waiting ? 'disabled' : ''}>${txt('updateIncludePreviews')}</button>
       ${action('update-check', 'updateNow', 'quiet', 'refresh', waiting)}
-      ${action('open-releases', 'updateDownloadPage', 'quiet')}
+      ${action('open-releases', updateState.phase === 'manual' ? 'updateOpenRelease' : 'updateDownloadPage', 'quiet')}
     </div>
-    <p role="status">${txt(phase)} ${updateState.available ? bdi('v' + updateState.available) : ''}</p>
+    <p id="preview-update-help">${txt('updatePreviewHelp')}</p>
+    <p role="status">${txt(phase)} ${updateState.available ? bdi('v' + updateState.available) : ''}
+      ${updateState.preview ? ` · ${txt('updatePreviewLabel')}` : ''}</p>
     ${updateState.phase === 'downloading' ? `<progress value="${Number(updateState.percent) || 0}" max="100"
       aria-label="${txt('updateDownloading')}"></progress>` : ''}
   </section>`;
@@ -624,6 +629,7 @@ async function handle(name, button) {
   }
   if (name === 'refresh') return refresh(true);
   if (name === 'toggle-updates') return acceptUpdateState(await desktop.updatePreference(!updateState.enabled));
+  if (name === 'toggle-previews') return acceptUpdateState(await desktop.updatePreviews(!updateState.includePreviews));
   if (name === 'update-check') return acceptUpdateState(await desktop.updateCheck());
   if (name === 'open-releases') return task(name, () => desktop.openReleases());
   if (name.startsWith('community-')) return task(name, () => desktop.openCommunity(name.slice(10)));

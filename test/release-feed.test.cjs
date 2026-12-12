@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  assetName, compareVersion, verifiedManifest, githubResponse, fetchManifest, downloadAsset
+  assetName, compareVersion, verifiedManifest, githubResponse, findRelease, fetchManifest, downloadAsset
 } = require('../src/release-feed.cjs');
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
@@ -67,6 +67,42 @@ test('finds chip-specific Mac updates and accepts the legacy feed when that endp
     assert.equal(manifest.assets[platform], undefined);
     await assert.rejects(() => fetchManifest(publicKey, async () => new Response('forged'), platform));
   }
+});
+
+test('stable and opt-in channels select compatible published releases by version', async () => {
+  const release = (tag_name, prerelease, draft, ...names) => ({
+    tag_name, prerelease, draft, assets: names.map(name => ({ name, state: 'uploaded' }))
+  });
+  const stable = release('v0.3.2', false, false, 'Polwave-0.3.2-macOS-AppleSilicon-Preview.dmg');
+  const preview = release('v0.3.3', true, false, 'Polwave-0.3.3-macOS-AppleSilicon-Preview.dmg');
+  const signedPreview = release('v0.10.0', true, false, 'polwave-update-mac-arm64.json');
+  const wrongPlatform = release('v0.11.0', true, false, 'Polwave-0.11.0-Windows-x64-Setup.exe');
+  const draft = release('v0.12.0', true, true, 'polwave-update.json');
+  const sourceOnly = release('v0.13.0', true, false);
+  assert.deepEqual(await findRelease('mac-arm64', false, async (url, options) => {
+    assert.equal(url, 'https://api.github.com/repos/ramt11n/polwave/releases/latest');
+    assert.equal(options.redirect, 'error');
+    return Response.json(stable);
+  }), { version: '0.3.2', signed: false, preview: false });
+  assert.deepEqual(await findRelease('mac-arm64', true, async url => {
+    assert.equal(url, 'https://api.github.com/repos/ramt11n/polwave/releases?per_page=30');
+    return Response.json([draft, stable, wrongPlatform, preview, sourceOnly, signedPreview]);
+  }), { version: '0.10.0', signed: true, preview: true });
+  assert.deepEqual(await findRelease('mac-arm64', true, async () => Response.json([stable, preview])),
+    { version: '0.3.3', signed: false, preview: true });
+  assert.equal(await findRelease('mac-x64', true, async () => Response.json([stable, preview])), null);
+});
+
+test('a preview manifest must be signed and match the exact selected tag', async () => {
+  const request = async url => {
+    assert.equal(url.pathname, '/ramt11n/polwave/releases/download/v0.2.1/polwave-update.json');
+    return new Response(signed(manifest));
+  };
+  assert.deepEqual(await fetchManifest(publicKey, request, 'mac', version), manifest);
+  await assert.rejects(() => fetchManifest(publicKey, async () => new Response(signed(manifest)), 'mac', '0.2.2'),
+    /does not match the release/);
+  await assert.rejects(() => fetchManifest(publicKey, async () => new Response(JSON.stringify(manifest)), 'mac', version),
+    /Unsigned release feed/);
 });
 
 test('stages an exact asset and rejects mismatched hashes, oversized responses and occupied destinations', async () => {

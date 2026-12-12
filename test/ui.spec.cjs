@@ -20,7 +20,7 @@ async function open(page, options = {}) {
   await page.addInitScript(({ gatewayNetwork, platform, helper, egress, routes, catalog }) => {
     window.simulatedNetwork = gatewayNetwork;
     window.simulatedStatus = { phase: 'idle', available: helper };
-    window.fixtureUpdate = { phase: 'idle', version: '0.2.0', enabled: true };
+    window.fixtureUpdate = { phase: 'idle', version: '0.2.0', enabled: true, includePreviews: localStorage.getItem('preview-fixture') === 'true' };
     Object.defineProperty(window, "bridge", { value: {
       platform,
       inspect: async () => structuredClone(window.simulatedNetwork),
@@ -31,6 +31,12 @@ async function open(page, options = {}) {
       updateStatus: async () => window.fixtureUpdate,
       updateCheck: async () => ({ ...window.fixtureUpdate, phase: 'current' }),
       updatePreference: async enabled => { window.fixtureUpdate = { ...window.fixtureUpdate, enabled }; return window.fixtureUpdate; },
+      updatePreviews: async includePreviews => {
+        localStorage.setItem('preview-fixture', String(includePreviews));
+        window.fixtureUpdate = { ...window.fixtureUpdate, includePreviews };
+        return window.fixtureUpdate;
+      },
+      openReleases: async () => { window.releaseOpened = true; return { ok: true }; },
       onUpdate: callback => { window.publishUpdate = callback; },
       start: async input => {
         window.lastStart = input;
@@ -277,7 +283,20 @@ test('settings expose the installed version, update preference, download progres
   await automatic.click();
   await expect(automatic).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Check and update' }).click();
-  await expect(page.getByText('You’re up to date')).toBeVisible();
+  await expect(page.getByText('You’re up to date on the stable channel.')).toBeVisible();
+  const previews = page.getByRole('button', { name: 'Include preview releases' });
+  await expect(previews).toHaveAttribute('aria-pressed', 'false');
+  await previews.click();
+  await expect(previews).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(previews).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Check and update' }).click();
+  await expect(page.getByText('You’re up to date, including previews.')).toBeVisible();
+  await page.evaluate(() => window.publishUpdate({ ...window.fixtureUpdate, phase: 'manual', available: '0.2.1', preview: true }));
+  await expect(page.getByText('· Preview', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Open this release' }).click();
+  expect(await page.evaluate(() => window.releaseOpened)).toBe(true);
   await page.evaluate(() => window.publishUpdate({ ...window.fixtureUpdate, phase: 'downloading', available: '0.2.1', percent: 45 }));
   await expect(page.getByRole('progressbar')).toHaveAttribute('value', '45');
   await page.evaluate(() => window.publishUpdate({ ...window.fixtureUpdate, phase: 'installing', available: '0.2.1' }));
