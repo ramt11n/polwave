@@ -190,6 +190,8 @@ test('support requires selecting a network and keeps the address, QR and wallet 
   await picker.selectOption(a.id);
   await expect(page.getByRole('img', { name: /Trust Wallet receiving QR/ })).toHaveAttribute('src', 'assets/wallet-' + a.id + '.png');
   await picker.selectOption(b.id);
+  const qr = page.getByRole('img', { name: /Trust Wallet receiving QR/ });
+  expect(await qr.evaluate(async image => { await image.decode(); return image.naturalWidth; })).toBeGreaterThan(0);
   await expect(page.getByRole('textbox', { name: 'Receiving address' })).toHaveValue(b.address);
   await page.getByRole('button', { name: 'Copy address' }).click();
   expect(await page.evaluate(() => window.copiedValue)).toBe(b.address);
