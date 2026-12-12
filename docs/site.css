@@ -1,0 +1,43 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.65;
+  color: #f5f0ff;
+  background: #111220;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 75% 4%, #282041 0, transparent 48rem);
+}
+[dir="rtl"] body { background-position: right; }
+a { color: #cbb8ff; text-underline-offset: .22em; }
+a:focus-visible { outline: 2px solid #e8ddff; outline-offset: 4px; }
+.shell { inline-size: min(100% - 2.5rem, 76rem); margin-inline: auto; }
+.topbar, .topbar nav, .actions, .footer { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.topbar { justify-content: space-between; padding-block: 1rem; border-block-end: 1px solid #43375b; }
+.topbar a { padding-block: .35rem; }
+.brand { color: inherit; font-size: 1.25rem; font-weight: 750; text-decoration: none; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: clamp(2rem, 5vw, 4.5rem); padding-block: clamp(2.5rem, 7vw, 6rem); }
+h1 { margin: 0; font-size: clamp(2.55rem, 5vw, 4.75rem); line-height: 1.04; letter-spacing: -.05em; }
+[dir="rtl"] h1 { line-height: 1.2; letter-spacing: normal; }
+h1 span { display: block; color: #bda7ff; }
+p { color: #d3cae2; }
+.hero p { max-inline-size: 52ch; }
+.note { font-size: .92rem; color: #c8bfd7; }
+.preview { display: block; max-inline-size: 100%; block-size: auto; border: 1px solid #584776; border-radius: 1rem; box-shadow: 0 1.5rem 4rem #0a091166; }
+.primary, .secondary { display: inline-block; padding: .65rem .95rem; border: 1px solid #74629a; border-radius: .55rem; font-weight: 680; text-decoration: none; }
+.primary { color: #1c1433; background: #c4aaff; }
+.secondary { color: inherit; background: #251e3c; }
+.guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; margin-block-end: 3rem; }
+.guide-grid section { padding: clamp(1.05rem, 3vw, 1.65rem); background: #1a192d; border: 1px solid #483d60; border-radius: 1rem; }
+h2 { font-size: 1.15rem; line-height: 1.4; margin-block-start: 0; }
+.footer { padding-block: 1.15rem 2rem; border-block-start: 1px solid #43375b; font-size: .92rem; }
+
+@media (max-width: 57rem) {
+  .hero { grid-template-columns: 1fr; }
+}
+@media (max-width: 42rem) {
+  .guide-grid { grid-template-columns: 1fr; }
+}

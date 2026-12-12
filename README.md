@@ -7,6 +7,7 @@
 
 <p align="center">
   <strong>English · <a href="README.fa.md">فارسی</a></strong><br>
+  <a href="https://ramt11n.github.io/polwave/">Project website</a> ·
   <a href="https://github.com/ramt11n/polwave/releases/latest">Latest release</a> ·
   <a href="docs/setup.md">Setup guide</a> ·
   <a href="docs/verification.md">Compatibility and testing</a>

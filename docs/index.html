@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111220">
+  <title>Polwave | Open-source VPN sharing for smart TVs, PS5, and Xbox</title>
+  <meta name="description" content="Share your Mac’s VPN over Wi-Fi with smart TVs, PlayStation 5, Xbox, and other devices. Get Polwave for macOS or the Windows diagnostics build.">
+  <link rel="canonical" href="https://ramt11n.github.io/polwave/">
+  <link rel="alternate" hreflang="en" href="https://ramt11n.github.io/polwave/">
+  <link rel="alternate" hreflang="fa" href="https://ramt11n.github.io/polwave/fa/">
+  <link rel="alternate" hreflang="x-default" href="https://ramt11n.github.io/polwave/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Polwave">
+  <meta property="og:title" content="Polwave · VPN sharing for your devices">
+  <meta property="og:description" content="An open-source VPN bridge for smart TVs, PlayStation 5, Xbox, and other devices. macOS sharing and Windows diagnostics.">
+  <meta property="og:url" content="https://ramt11n.github.io/polwave/">
+  <meta property="og:image" content="https://ramt11n.github.io/polwave/images/connection.png">
+  <meta property="og:image:alt" content="Polwave showing a living room TV enabled and an Xbox paused">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="site.css">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Polwave",
+      "url": "https://ramt11n.github.io/polwave/",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "macOS 13 or later; Windows 10 and 11 x64 (diagnostics)",
+      "downloadUrl": "https://github.com/ramt11n/polwave/releases/latest",
+      "license": "https://github.com/ramt11n/polwave/blob/main/LICENSE",
+      "inLanguage": ["en", "fa"],
+      "isAccessibleForFree": true
+    }
+  </script>
+</head>
+<body>
+  <header class="shell topbar">
+    <a class="brand" href="./">Polwave</a>
+    <nav aria-label="Main">
+      <a href="https://github.com/ramt11n/polwave">GitHub</a>
+      <a href="fa/" hreflang="fa" lang="fa">فارسی</a>
+    </nav>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <h1>VPN sharing <span>for your devices</span></h1>
+        <p>Use your Mac’s existing VPN on a smart TV, PlayStation 5, Xbox, or another device on the same Wi-Fi. Polwave is free and open source, with setup guides in English and Persian.</p>
+        <div class="actions">
+          <a class="primary" href="https://github.com/ramt11n/polwave/releases/latest/download/Polwave-macOS-Universal.dmg">Download for macOS</a>
+          <a class="secondary" href="https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe">Download Windows diagnostics</a>
+        </div>
+        <p class="note">macOS 13+ for sharing. Windows 10 and 11 x64 for route and connection diagnostics.</p>
+      </div>
+      <img class="preview" src="images/connection.png" width="1400" height="1000" alt="Example Polwave session with a TV enabled and an Xbox paused">
+    </section>
+    <div class="guide-grid">
+      <section>
+        <h2>Share a Mac VPN over Wi-Fi</h2>
+        <p>Connect your VPN, add the receiving device by its IPv4 address, and apply the gateway and DNS values Polwave displays. Start or stop sharing for the full list and pause devices individually.</p>
+        <a href="https://github.com/ramt11n/polwave/blob/main/docs/setup.md#macos-13-and-later">macOS setup guide</a>
+      </section>
+      <section>
+        <h2>Check a smart TV connection</h2>
+        <p>Run a local Wi-Fi test from the TV browser, then check DNS and HTTPS on the laptop. For consoles, the setup guide shows where to enter the network settings on PS5 and Xbox.</p>
+        <a href="https://github.com/ramt11n/polwave/blob/main/docs/connection-checks.md">Smart TV and VPN troubleshooting</a>
+      </section>
+      <section>
+        <h2>Run diagnostics on Windows</h2>
+        <p>Inspect routes and public IPv4, test connection speed, and open Windows Mobile Hotspot settings. Built-in Windows VPN sharing is planned.</p>
+        <a href="https://github.com/ramt11n/polwave/blob/main/docs/setup.md#windows-10-and-11-x64">Windows setup guide</a>
+      </section>
+    </div>
+  </main>
+  <footer class="shell footer">
+    <a href="https://github.com/ramt11n/polwave/releases/latest">Release notes</a>
+    <a href="https://github.com/ramt11n/polwave/blob/main/docs/verification.md">Compatibility and testing</a>
+    <a href="https://github.com/ramt11n/polwave/blob/main/LICENSE">MIT license</a>
+  </footer>
+</body>
+</html>
