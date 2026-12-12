@@ -1,6 +1,6 @@
 # راهنمای نصب و راه‌اندازی پُل‌وِیو
 
-[English](setup.md) · [آخرین نسخه در گیت‌هاب](https://github.com/ramt11n/polwave/releases/latest)
+[English](setup.md) · [نسخه‌ها در گیت‌هاب](https://github.com/ramt11n/polwave/releases)
 
 ## مک با macOS 13 یا جدیدتر
 
@@ -15,7 +15,7 @@
    bash tools/install-mac.sh
    ```
 
-   می‌توانی فایل ZIP کد منبع نسخهٔ ۰٫۳٫۱ را هم از گیت‌هاب بگیری، از حالت فشرده خارج کنی و داخل پوشهٔ آن `bash tools/install-mac.sh` را اجرا کنی. ساخت ممکن است چند دقیقه طول بکشد. برنامه در `~/Applications` یا در محل قابل‌نوشتن نسخهٔ قبلی نصب می‌شود و تنظیماتت باقی می‌ماند. اگر فایل DMG قدیمی پیغام «Apple could not verify Polwave» می‌دهد، از همین روش نصب محلی استفاده کن. [راهنمای باز کردن برنامه‌ها در مک](https://support.apple.com/en-us/102445)
+   می‌توانی [فایل ZIP کد منبع نسخهٔ ۰٫۳٫۱](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.1.zip) را هم از گیت‌هاب بگیری، از حالت فشرده خارج کنی و داخل پوشهٔ آن `bash tools/install-mac.sh` را اجرا کنی. ساخت ممکن است چند دقیقه طول بکشد. برنامه در `~/Applications` یا در محل قابل‌نوشتن نسخهٔ قبلی نصب می‌شود و تنظیماتت باقی می‌ماند. اگر فایل DMG قدیمی پیغام «Apple could not verify Polwave» می‌دهد، از همین روش نصب محلی استفاده کن. [راهنمای باز کردن برنامه‌ها در مک](https://support.apple.com/en-us/102445)
 
 ### شروع اشتراک‌گذاری
 

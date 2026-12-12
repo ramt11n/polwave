@@ -1,6 +1,6 @@
 # Install and set up Polwave
 
-[فارسی](setup.fa.md) · [Latest GitHub release](https://github.com/ramt11n/polwave/releases/latest)
+[فارسی](setup.fa.md) · [GitHub releases](https://github.com/ramt11n/polwave/releases)
 
 ## macOS 13 and later
 
@@ -15,7 +15,7 @@
    bash tools/install-mac.sh
    ```
 
-   You can also unpack the source ZIP from the 0.3.1 GitHub release, open Terminal in the extracted folder, and run `bash tools/install-mac.sh` there. The build downloads Electron and can take several minutes. It installs to `~/Applications` for a new installation or reuses the existing writable standard Applications location. It keeps settings outside the app. For downloads blocked with “Apple could not verify Polwave,” build locally from source. The older 0.3.0 DMG uses a development signature. [Apple’s app-opening guidance](https://support.apple.com/en-us/102445)
+   You can also download and unpack the [0.3.1 source ZIP](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.1.zip), open Terminal in the extracted folder, and run `bash tools/install-mac.sh` there. The build downloads Electron and can take several minutes. It installs to `~/Applications` for a new installation or reuses the existing writable standard Applications location. It keeps settings outside the app. For downloads blocked with “Apple could not verify Polwave,” build locally from source. The older 0.3.0 DMG uses a development signature. [Apple’s app-opening guidance](https://support.apple.com/en-us/102445)
 
 ### Start sharing
 

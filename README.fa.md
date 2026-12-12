@@ -8,7 +8,7 @@
 <p align="center" dir="rtl">
   <strong>فارسی · <a href="README.md">English</a></strong><br>
   <a href="https://ramt11n.github.io/polwave/fa/">وب‌سایت پروژه</a> ·
-  <a href="https://github.com/ramt11n/polwave/releases/latest">آخرین نسخه</a> ·
+  <a href="https://github.com/ramt11n/polwave/releases">نسخه‌ها</a> ·
   <a href="docs/setup.fa.md">راهنمای راه‌اندازی</a>
 </p>
 
