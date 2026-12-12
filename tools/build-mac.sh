@@ -30,9 +30,9 @@ codesign --force --sign - "$payload/Library/PrivilegedHelperTools/app.polwave.ga
 pkgbuild --root "$payload" --identifier app.polwave.gateway --version "$version" --ownership recommended \
   "build/Polwave Network Helper.pkg"
 python3 tools/draw-assets.py
-options=()
+options=(--mac dir "--$target" --publish never)
 if [[ -n "${POLWAVE_ELECTRON_DIST:-}" ]]; then options+=("-c.electronDist=$POLWAVE_ELECTRON_DIST"); fi
-npx --no-install electron-builder --mac dir "--$target" --publish never "${options[@]}"
+npx --no-install electron-builder "${options[@]}"
 test -d "release/$appout/Polwave.app"
 codesign --force --deep --sign - "release/$appout/Polwave.app"
 codesign --verify --deep --strict "release/$appout/Polwave.app"
