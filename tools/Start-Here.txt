@@ -2,17 +2,12 @@ Polwave · macOS
 
 1. Drag Polwave into Applications.
 2. Open Polwave and choose Settings → Network helper → Install helper.
-3. Connect your VPN and keep your console on the same Wi-Fi.
+3. Connect your VPN and keep your receiving device on the same Wi-Fi.
 4. Choose Set up a device and follow the instructions.
-
-This is a local development build. macOS Developer ID signing and
-notarization are required before public distribution.
 
 پُل‌وِیو · مک
 
 ۱. پُل‌وِیو را به پوشهٔ Applications بکشید.
 ۲. برنامه را باز کنید و در تنظیمات، ابزار شبکه را نصب کنید.
-۳. وی‌پی‌ان را وصل کنید و کنسول را روی همان وای‌فای نگه دارید.
+۳. وی‌پی‌ان را وصل کنید و دستگاه مقصد را به همان وای‌فای وصل کنید.
 ۴. «راه‌اندازی دستگاه» را بزنید و مراحل را دنبال کنید.
-
-این نسخه برای توسعه و آزمایش محلی ساخته شده است.

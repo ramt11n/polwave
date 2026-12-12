@@ -4,6 +4,8 @@
 
 ## macOS 13 and later
 
+The public 0.3.0 Mac preview uses a development signature. Gatekeeper can block the download with “Apple could not verify Polwave.” A Mac package signed with Developer ID and notarized by Apple is required for a normal GitHub install. Developers can build a local copy from source. [Apple’s app-opening guidance](https://support.apple.com/en-us/102445) · [Local build steps](architecture.md#build-and-package)
+
 1. Download the [Universal DMG](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-macOS-Universal.dmg). Open it and drag Polwave to **Applications**.
 2. In Polwave, open **Settings → Network helper → Install helper** and follow macOS Installer. Return to Polwave and refresh.
 3. Connect an existing VPN with an IPv4 tunnel. Put the receiving devices and Mac on the same Wi-Fi. Use a regular Wi-Fi network that lets devices communicate with each other.
@@ -30,7 +32,7 @@ Download the [Windows installer](https://github.com/ramt11n/polwave/releases/lat
 
 Polwave checks GitHub by default. After updating from 0.2.x to 0.3.x on macOS, install the new network helper inside the app once. When an authenticated update is available, the app downloads it, waits for sharing to stop, and updates and reopens the existing installation. Files and preferences remain in place. **Settings → App updates** shows the installed version and controls automatic updates.
 
-The macOS preview uses ad-hoc code signing and the Windows installer has no Authenticode signature. GitHub downloads can trigger operating-system trust prompts. Check the [release SHA-256 file](https://github.com/ramt11n/polwave/releases/latest/download/SHA256SUMS.txt) against the downloaded file. For a managed installation, use an approved package from your administrator. [Apple’s app-opening guidance](https://support.apple.com/en-us/102445) · [Update trust and release documentation](releases.md)
+The Windows preview installer has no Authenticode signature and may trigger an operating-system trust prompt. The release SHA-256 file can verify that the downloaded file matches the release. [Release checksums](https://github.com/ramt11n/polwave/releases/latest/download/SHA256SUMS.txt) · [Update trust and release documentation](releases.md)
 
 ## Troubleshooting
 

@@ -6,9 +6,11 @@ const path = require('node:path');
 (async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'polwave-test-'));
   const binary = path.resolve(process.argv[2] ||
-    'release/mac-universal/Polwave.app/Contents/MacOS/Polwave');
+    (process.arch === 'arm64' ? 'release/mac-arm64' : 'release/mac') + '/Polwave.app/Contents/MacOS/Polwave');
+  const started = performance.now();
   const child = spawn(binary, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
     '--user-data-dir=' + temp], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const exited = new Promise(resolve => { child.once('exit', resolve); child.once('error', resolve); });
   let browser;
   try {
     const endpoint = await new Promise((resolve, reject) => {
@@ -38,7 +40,9 @@ const path = require('node:path');
       }))))));
       throw error;
     }
+    const windowMs = Math.round(performance.now() - started);
     await page.getByText('Checking network…', { exact: true }).waitFor({ state: 'hidden', timeout: 15000 });
+    const networkReadyMs = Math.round(performance.now() - started);
     const inspected = await page.evaluate(() => window.bridge.inspect());
     if (inspected.error || inspected.platform !== 'mac') throw new Error('Native network IPC failed');
     if (inspected.lan) await page.getByText('Wi-Fi detected', { exact: true }).waitFor();
@@ -47,11 +51,12 @@ const path = require('node:path');
     await page.getByRole('heading', { name: 'Network details' }).waitFor();
     await page.getByRole('button', { name: 'Change language to Persian' }).click();
     if (await page.getAttribute('html', 'dir') !== 'rtl') throw Error('Expected Persian direction');
-    console.log(JSON.stringify({ launched: true, networkIPC: true, wifiDetected: Boolean(inspected.lan),
+    console.log(JSON.stringify({ launched: true, windowMs, networkReadyMs, networkIPC: true, wifiDetected: Boolean(inspected.lan),
       tunnelDetected: Boolean(inspected.tunnel), existingForwardingDetected: inspected.forwarding, persianRTL: true }));
   } finally {
     await browser?.close();
-    if (!child.killed) child.kill();
-    await fs.rm(temp, { recursive: true, force: true });
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    await exited;
+    await fs.rm(temp, { recursive: true, force: true, maxRetries: 4 });
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

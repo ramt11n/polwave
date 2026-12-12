@@ -35,6 +35,7 @@ let network = null;
 let session = { phase: 'idle', available: false };
 let loading = true;
 let scanning = false;
+let lastScan = 0;
 let busyAction = '';
 let networkError = '';
 let toastTimer;
@@ -415,6 +416,7 @@ function setStage(next) {
 async function refresh(force = false) {
   if (scanning) return;
   scanning = true;
+  lastScan = Date.now();
   if (force) render();
   try {
     const [seen, state, check] = await Promise.all([desktop?.inspect(), desktop?.status(),
@@ -709,4 +711,11 @@ desktop?.supportRoutes?.().then(routes => {
 }).catch(() => {});
 render();
 void refresh();
-setInterval(() => { if (!document.hidden && !busyAction) void refresh(); }, 4000);
+setInterval(() => {
+  if (document.hidden || busyAction) return;
+  const quickCheck = session.phase === 'running' || localCheck || page === 'diagnostics';
+  if (quickCheck || Date.now() - lastScan >= 15000) void refresh();
+}, 4000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !busyAction) void refresh();
+});

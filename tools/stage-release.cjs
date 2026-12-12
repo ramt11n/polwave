@@ -1,23 +1,50 @@
 const fs = require('node:fs/promises');
 const { createHash } = require('node:crypto');
 const { createReadStream } = require('node:fs');
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const os = require('node:os');
 const path = require('node:path');
 const { version } = require('../package.json');
 const { assetName } = require('../src/release-feed.cjs');
+const exec = promisify(execFile);
+
+async function checkMacRelease(directory, files) {
+  if (process.platform !== 'darwin') throw new Error('Public release staging requires macOS to validate the notarization tickets.');
+  for (const [source] of files) {
+    const file = path.join(directory, source);
+    if (source.endsWith('.dmg')) await exec('/usr/bin/xcrun', ['stapler', 'validate', file]);
+    if (!source.endsWith('.zip')) continue;
+    const staging = await fs.mkdtemp(path.join(os.tmpdir(), 'polwave-release-check-'));
+    try {
+      await exec('/usr/bin/ditto', ['-x', '-k', file, staging]);
+      const app = path.join(staging, 'Polwave.app');
+      await exec('/usr/bin/xcrun', ['stapler', 'validate', app]);
+      await exec('/usr/sbin/spctl', ['--assess', '--type', 'execute', app]);
+    } finally { await fs.rm(staging, { recursive: true, force: true }); }
+  }
+}
 
 async function stage() {
   const root = path.join(__dirname, '..');
   const output = path.join(root, 'build', 'publish-v' + version);
-  const macZip = assetName('mac', version);
+  const release = path.join(root, 'release');
   const files = [
-    [`Polwave-${version}-macOS-Universal.dmg`, 'Polwave-macOS-Universal.dmg'],
-    [macZip, macZip],
+    ...['AppleSilicon', 'Intel', 'Universal'].map(label => [
+      `Polwave-${version}-macOS-${label}.dmg`, `Polwave-macOS-${label}.dmg`
+    ]),
+    ...['mac-arm64', 'mac-x64', 'mac'].map(platform => {
+      const file = assetName(platform, version);
+      return [file, file];
+    }),
     [`Polwave-${version}-Windows-x64-Setup.exe`, assetName('win-x64', version)]
   ];
+  await Promise.all(files.map(([source]) => fs.access(path.join(release, source))));
+  await checkMacRelease(release, files);
   await fs.mkdir(output, { recursive: true });
   const checksums = [];
   for (const [source, name] of files) {
-    const file = path.join(root, 'release', source);
+    const file = path.join(release, source);
     const target = path.join(output, name);
     try { await fs.link(file, target); }
     catch (error) {

@@ -18,8 +18,15 @@ function assetName(platform, version) {
   if (!versionPattern.test(version)) throw new Error('Invalid release version');
   return {
     mac: `Polwave-${version}-macOS-Universal.zip`,
+    'mac-arm64': `Polwave-${version}-macOS-AppleSilicon.zip`,
+    'mac-x64': `Polwave-${version}-macOS-Intel.zip`,
     'win-x64': 'Polwave-Windows-x64-Setup.exe'
   }[platform];
+}
+
+function manifestName(platform) {
+  return platform === 'mac-arm64' || platform === 'mac-x64'
+    ? `polwave-update-${platform}.json` : 'polwave-update.json';
 }
 
 function verifiedManifest(text, publicKey) {
@@ -57,7 +64,9 @@ async function githubResponse(url, { signal, request = fetch } = {}) {
     } else {
       if (!response.ok || !response.body) {
         await response.body?.cancel();
-        throw new Error('Update service unavailable');
+        const error = new Error('Update service unavailable');
+        error.status = response.status;
+        throw error;
       }
       return response.body;
     }
@@ -65,9 +74,15 @@ async function githubResponse(url, { signal, request = fetch } = {}) {
   throw new Error('Update redirect limit exceeded');
 }
 
-async function fetchManifest(key, request) {
-  const body = await githubResponse(repository + '/releases/latest/download/polwave-update.json', {
+async function fetchManifest(key, request, platform) {
+  const body = await githubResponse(repository + '/releases/latest/download/' + manifestName(platform), {
     signal: AbortSignal.timeout(18000), request
+  }).catch(error => {
+    // Older releases only have the shared feed. Its version can still establish that this app is current.
+    if (error.status !== 404 || manifestName(platform) === manifestName()) throw error;
+    return githubResponse(repository + '/releases/latest/download/' + manifestName(), {
+      signal: AbortSignal.timeout(18000), request
+    });
   });
   const chunks = [];
   let size = 0;
@@ -103,4 +118,4 @@ async function downloadAsset(version, asset, destination, onProgress, request) {
   if (done !== asset.size || hash.digest('hex') !== asset.sha256) throw new Error('Update checksum mismatch');
 }
 
-module.exports = { repository, compareVersion, assetName, verifiedManifest, githubResponse, fetchManifest, downloadAsset };
+module.exports = { repository, compareVersion, assetName, manifestName, verifiedManifest, githubResponse, fetchManifest, downloadAsset };

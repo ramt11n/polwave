@@ -18,9 +18,11 @@
 
 ## دانلود و نصب
 
+**وضعیت نصب روی مک.** نسخهٔ آزمایشی عمومی امضای توسعه دارد و ممکن است macOS جلوی باز شدن آن را بگیرد. نصب معمولی از گیت‌هاب به نسخهٔ تأییدشدهٔ اپل نیاز دارد. [راهنمای نصب مک](docs/setup.fa.md)
+
 | فایل | کاربرد |
 | --- | --- |
-| **[دانلود برای مک](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-macOS-Universal.dmg)** | اشتراک وی‌پی‌ان مک با چند دستگاه. برای macOS 13 به بالا، مک‌های اینتل و اپل سیلیکون. |
+| **[نسخهٔ آزمایشی مک](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-macOS-Universal.dmg)** | اشتراک وی‌پی‌ان مک با چند دستگاه. برای macOS 13 به بالا، مک‌های اینتل و اپل سیلیکون. |
 | **[دانلود برای ویندوز ۶۴ بیتی](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe)** | بررسی اتصال، آزمایش سرعت و میان‌بر تنظیمات هات‌اسپات. |
 | [همهٔ فایل‌ها و توضیحات نسخه](https://github.com/ramt11n/polwave/releases/latest) · [هش SHA-256](https://github.com/ramt11n/polwave/releases/latest/download/SHA256SUMS.txt) | نسخهٔ آزمایشی. جزئیات نصب در راهنما آمده است. |
 

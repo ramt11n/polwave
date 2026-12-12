@@ -21,7 +21,10 @@ async function launch(command, args) {
 
 function createUpdater({ app, safeToInstall, publish }) {
   const runningVersion = app.getVersion();
-  const platform = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' && process.arch === 'x64' ? 'win-x64' : null;
+  const supportedArchitecture = process.arch === 'arm64' || process.arch === 'x64';
+  const mac = process.platform === 'darwin';
+  const platform = mac && supportedArchitecture ? `mac-${process.arch}`
+    : process.platform === 'win32' && process.arch === 'x64' ? 'win-x64' : null;
   let state = { phase: 'idle', version: runningVersion, enabled: true };
   let busy = false;
   let scheduler;
@@ -45,7 +48,7 @@ function createUpdater({ app, safeToInstall, publish }) {
 
   async function installationLocation() {
     const executable = await fs.realpath(process.execPath);
-    if (platform === 'mac') {
+    if (mac) {
       const match = /^(.*\.app)\/Contents\/MacOS\/Polwave$/.exec(executable);
       if (!match || match[1].startsWith('/Volumes/')) return null;
       const bundle = match[1];
@@ -77,7 +80,7 @@ function createUpdater({ app, safeToInstall, publish }) {
     const { directory, location, assetPath, version } = pending;
     reflect('installing', { available: version });
     try {
-      if (platform === 'mac') {
+      if (mac) {
         const candidate = path.join(directory, 'Polwave.app');
         const worker = path.join(directory, 'update-swap');
         const original = path.join(process.resourcesPath, 'update-swap');
@@ -130,7 +133,7 @@ function createUpdater({ app, safeToInstall, publish }) {
     try {
       reflect('checking');
       const key = await fs.readFile(path.join(__dirname, 'update-public.pem'), 'utf8');
-      const feed = await fetchManifest(key);
+      const feed = await fetchManifest(key, undefined, platform);
       if (compareVersion(feed.version, runningVersion) <= 0) {
         reflect('current');
         return snapshot();
@@ -142,7 +145,7 @@ function createUpdater({ app, safeToInstall, publish }) {
         reflect('manual', { available: feed.version });
         return snapshot();
       }
-      const base = platform === 'mac' ? path.dirname(location) : app.getPath('temp');
+      const base = mac ? path.dirname(location) : app.getPath('temp');
       directory = await fs.mkdtemp(path.join(base, '.polwave-update-'));
       if (process.platform !== 'win32') await fs.chmod(directory, 0o700);
       const assetPath = path.join(directory, asset.name);

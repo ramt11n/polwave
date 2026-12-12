@@ -47,6 +47,6 @@ jobs:
           compression-level: 0
           path: |
             release/*.dmg
-            release/Polwave-*-macOS-Universal.zip
+            release/Polwave-*-macOS-*.zip
             release/*Setup.exe
             release/SHA256SUMS-*.txt

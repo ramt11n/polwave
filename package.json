@@ -1,6 +1,6 @@
 {
   "name": "polwave",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Share an existing VPN with a device on your local network",
   "main": "src/main.cjs",
   "scripts": {
@@ -34,6 +34,7 @@
       "identity": null,
       "target": "dir",
       "category": "public.app-category.utilities",
+      "electronLanguages": ["en", "fa"],
       "icon": "build/icon.icns",
       "extraResources": [
         {

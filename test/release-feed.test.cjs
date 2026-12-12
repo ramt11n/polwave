@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  assetName, compareVersion, verifiedManifest, githubResponse, downloadAsset
+  assetName, compareVersion, verifiedManifest, githubResponse, fetchManifest, downloadAsset
 } = require('../src/release-feed.cjs');
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
@@ -44,6 +44,28 @@ test('allows GitHub CDN redirects while rejecting untrusted and insecure redirec
   assert.equal(Buffer.from(await new Response(body).arrayBuffer()).toString(), content.toString());
   for (const location of ['https://unrelated.example/file', 'http://github.com/download', 'https://x@github.com/download']) {
     await assert.rejects(githubResponse('https://github.com/download', { request: async () => createRedirect(location) }));
+  }
+});
+
+test('finds chip-specific Mac updates and accepts the legacy feed when that endpoint is absent', async () => {
+  for (const [platform, label] of [['mac-arm64', 'AppleSilicon'], ['mac-x64', 'Intel']]) {
+    const updated = { ...manifest, assets: { [platform]: { ...asset, name: assetName(platform, version) } } };
+    assert.equal(updated.assets[platform].name, `Polwave-${version}-macOS-${label}.zip`);
+    const root = '/ramt11n/polwave/releases/latest/download/';
+    const endpoint = `${root}polwave-update-${platform}.json`;
+    assert.deepEqual(await fetchManifest(publicKey, async url => {
+      assert.equal(url.pathname, endpoint);
+      return new Response(signed(updated));
+    }, platform), updated);
+
+    const requests = [];
+    assert.deepEqual(await fetchManifest(publicKey, async url => {
+      requests.push(url.pathname);
+      return url.pathname === endpoint ? new Response(null, { status: 404 }) : new Response(signed(manifest));
+    }, platform), manifest);
+    assert.deepEqual(requests, [endpoint, root + 'polwave-update.json']);
+    assert.equal(manifest.assets[platform], undefined);
+    await assert.rejects(() => fetchManifest(publicKey, async () => new Response('forged'), platform));
   }
 });
 
