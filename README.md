@@ -25,7 +25,7 @@ Polwave is a local VPN bridge project for Windows PCs and Macs. It’s designed 
 
 | Download | What it does |
 | --- | --- |
-| **[macOS downloads and setup](https://ramt11n.github.io/polwave/#mac-download)** | Apple Silicon and Intel DMG previews for macOS 13 or later. macOS may require first-open approval. [Source installation](docs/setup.md#install-from-source) is also available. |
+| **[macOS downloads and setup](https://ramt11n.github.io/polwave/#mac-download)** | Apple Silicon and Intel DMGs for macOS 13 or later. macOS may require first-open approval. [Source installation](docs/setup.md#install-from-source) is also available. |
 | **[Windows x64 installer](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe)** | Route and speed diagnostics, plus a shortcut to Windows Mobile hotspot settings. Windows 10/11 x64. |
 
 ### Share with a device from macOS
@@ -36,7 +36,7 @@ Polwave is a local VPN bridge project for Windows PCs and Macs. It’s designed 
 
 [macOS setup guide](docs/setup.md#macos-13-and-later) · [Windows setup guide](docs/setup.md#windows-10-and-11-x64) · [Smart TV and VPN troubleshooting](docs/connection-checks.md) · [راهنمای نصب و راه‌اندازی فارسی](docs/setup.fa.md)
 
-Use **Gaming** to troubleshoot FC 27, Fortnite, Rocket League, Apex Legends or Call of Duty / Warzone. The Mac preview can compare DNS resolvers over your existing VPN while sharing is active. [Gaming guide](docs/connection-checks.md#xbox-is-online-but-fc-27-or-another-game-fails) · [GitHub preview downloads](https://github.com/ramt11n/polwave/releases)
+Use **Gaming** to troubleshoot FC 27, Fortnite, Rocket League, Apex Legends or Call of Duty / Warzone. The Mac app can compare DNS resolvers over your existing VPN while sharing is active. [Gaming guide](docs/connection-checks.md#xbox-is-online-but-fc-27-or-another-game-fails)
 
 [![Polwave connection dashboard with Shadowrocket, an active TV, and a paused Xbox](docs/images/connection.png)](docs/images/connection.png)
 
@@ -44,7 +44,7 @@ Example session with one device enabled and one paused.
 
 ## Updates
 
-Polwave checks GitHub at launch and every six hours while open. A verified update downloads and applies at the original install location after sharing stops. Preferences stay in place. Use **Settings → App updates** for the installed version, update status, or to turn automatic updates off. [How updates are verified](docs/releases.md)
+Polwave checks GitHub at launch and every six hours while open. Verified updates install in place after sharing stops and keep your preferences. To check for preview releases as well, turn on **Settings → App updates → Include preview releases**. [How updates are verified](docs/releases.md)
 
 ## Compatibility and privacy
 
