@@ -13,7 +13,7 @@
   <a href="docs/verification.md">Compatibility and testing</a>
 </p>
 
-[![Release](https://img.shields.io/github/v/release/ramt11n/polwave?color=aa92ee&label=release)](https://github.com/ramt11n/polwave/releases/latest)
+[![Stable release](https://img.shields.io/github/v/release/ramt11n/polwave?color=aa92ee&label=stable)](https://github.com/ramt11n/polwave/releases)
 [![Build checks](https://github.com/ramt11n/polwave/actions/workflows/verify.yml/badge.svg)](https://github.com/ramt11n/polwave/actions/workflows/verify.yml)
 [![License](https://img.shields.io/badge/license-MIT-91e5c4)](LICENSE)
 

@@ -67,3 +67,9 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 - Multi-device PF rules passed the host’s no-action parser. Swift tests exercised two-device NAT, per-device pause, source-specific state invalidation, retained rules for the other receiver, and safe refusal to alter competing NAT.
 - Browser tests cover the prominent Start and Stop controls, saving two different devices, live pause and removal, UI persistence, the TV Wi-Fi test, and the laptop TLS/forwarding displays. The HTTP probe accepts only the designated device address, method, and path.
 - Physical traffic forwarding on the TV, live ExpressVPN Lightway/WireGuard/OpenVPN forwarding, and multiplayer and leak behavior remain pending. A provider displayed by macOS does not establish that it accepts forwarded traffic.
+
+## 0.3.2 Mac download preview
+
+- Both DMGs mounted and passed checksum, architecture, bundle integrity, and embedded network helper checks.
+- The app copied from the Apple Silicon DMG launched and read the Wi-Fi and VPN route. Intel launch remains pending on physical Intel hardware.
+- Gatekeeper rejected a standalone assessment of the unnotarized preview. The installation guide describes Apple’s per-app first-open approval and the local source build option. [Apple’s first-open guidance](https://support.apple.com/en-us/102445)

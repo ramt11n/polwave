@@ -7,7 +7,7 @@
 ### نصب نسخهٔ آزمایشی مک
 
 1. از منوی اپل **About This Mac** را باز کن. برای تراشهٔ سری M، [فایل اپل سیلیکون](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-AppleSilicon-Preview.dmg) و برای پردازندهٔ Intel، [فایل اینتل](https://github.com/ramt11n/polwave/releases/download/v0.3.2/Polwave-0.3.2-macOS-Intel-Preview.dmg) را بگیر.
-2. فایل DMG را باز کن، پُل‌وِیو را به پوشهٔ **Applications** بکش و برنامه را از همان پوشه باز کن.
+2. فایل DMG را باز کن، پُل‌وِیو را به پوشهٔ **Applications** بکش و برنامه را از همان پوشه باز کن. اگر نسخهٔ قبلی را داری، اول آن را ببند و وقتی Finder پرسید، **Replace** را بزن.
 3. این نسخهٔ آزمایشی به تأیید اپل نرسیده است. اگر مک گفت نمی‌تواند برنامه را تأیید کند و به فایل رسمی گیت‌هاب اعتماد داری، پیام را ببند. در تنظیمات سیستم وارد **Privacy & Security** شو، **Open Anyway** را بزن و پیام تأیید مک را دنبال کن. اگر نصب ابزار شبکه هم همین پیام را نشان داد، همین تأیید را برای آن انجام بده. اگر مک اعلام کرد فایل خراب است یا بدافزار دارد، نصب را متوقف کن. [راهنمای اپل](https://support.apple.com/en-us/102445) · [هش فایل‌های آزمایشی](https://github.com/ramt11n/polwave/releases/download/v0.3.2/SHA256SUMS-macOS-Preview.txt)
 
 ### نصب از کد منبع
