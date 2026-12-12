@@ -2,6 +2,17 @@
 
 [فارسی](connection-checks.fa.md) · [Install and setup](setup.md)
 
+## Xbox is online but FC 27 or another game fails
+
+1. Keep sharing on. Open **Gaming → EA SPORTS FC 27** and check EA’s server status. If it’s up, verify that the Xbox profile you use for FC is connected to the expected EA Account. If only Ultimate Team fails, record the exact message and mode. [EA server status](https://help.ea.com/en/server-status/) · [EA account linking](https://help.ea.com/en/articles/ea-account/ea-account-linking/)
+2. On Xbox, open **Settings → General → Network settings → Test multiplayer connection** and note the NAT type. A passing Xbox test establishes Xbox connectivity. FC sign-in and matchmaking still need to reach EA.
+3. On the Mac, select **Check game DNS**. Optionally compare Cloudflare and Quad9. If a public DNS pair can resolve both listed hostnames and the detected VPN resolvers could not, Polwave offers the pair to copy. Record the console’s current DNS before any manual trial, try the new pair between matches, and restore the old settings if the result is worse.
+4. Once matchmaking works, compare ping, jitter and packet loss using the game’s own readings. In Iran, try comparisons on home internet and mobile data at different times between matches. Use the same game mode, keep the same VPN endpoint where possible and change one variable at a time. [FC connection troubleshooting and Connection Quality Report](https://help.ea.com/en/articles/ea-sports-fc/troubleshoot-connection-issues/)
+
+Gaming profiles also cover Fortnite, Rocket League, Apex Legends and Call of Duty / Warzone. The guide and publisher status links are available on Mac and Windows.
+
+The Mac probe sends bounded IPv4 DNS queries to resolvers routed through the selected VPN. It binds to the tunnel’s IPv4 address and discards results when it detects a route change. A DNS response measures hostname resolution from the Mac. Account eligibility, console reachability, match latency and packet loss require their own checks. Optional public resolvers receive queries for the displayed hostnames. The probe leaves sharing and network settings alone.
+
 ## When your TV shows a privacy or certificate warning
 
 1. Put the TV and laptop on the same regular Wi-Fi. In Polwave, add the TV by its current IPv4 address. Open **Setup values → Test device on Wi-Fi**, then type the full address shown into the TV browser. A passing result means the TV can reach the laptop locally.

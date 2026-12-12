@@ -4,6 +4,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { validateDevice } = require('../src/network.cjs');
 const { routes } = require('../src/community.cjs');
+const { catalog } = require('../src/gaming.cjs');
 
 const appURL = pathToFileURL(path.resolve('src/ui/index.html')).href;
 const network = { platform: 'mac', provider: { name: 'Shadowrocket', confirmed: true, serverIP: null }, lan: { name: 'en0', ip: '192.168.10.8', mask: '255.255.255.0',
@@ -16,7 +17,7 @@ async function open(page, options = {}) {
   const unexpected = [];
   page.on('pageerror', error => unexpected.push(error.message));
   await page.exposeFunction('validateFixture', input => validateDevice(input, network.lan));
-  await page.addInitScript(({ gatewayNetwork, platform, helper, egress, routes }) => {
+  await page.addInitScript(({ gatewayNetwork, platform, helper, egress, routes, catalog }) => {
     window.simulatedNetwork = gatewayNetwork;
     window.simulatedStatus = { phase: 'idle', available: helper };
     window.fixtureUpdate = { phase: 'idle', version: '0.2.0', enabled: true };
@@ -43,6 +44,21 @@ async function open(page, options = {}) {
         return { ok: true };
       },
       connectivity: async () => ({ dns: true, https: ['passed', 'certificate'] }),
+      gameProfiles: async () => catalog,
+      openGameLink: async choice => { window.gameLink = choice; return { ok: true }; },
+      gameCheck: async input => {
+        window.gameInput = input;
+        if (window.gameCheckError) return { error: window.gameCheckError };
+        const answer = { state: 'answered', ms: 14 };
+        const groups = [{ provider: 'vpn', rows: [
+          { server: '10.8.0.1', answers: [{ state: 'timeout' }, answer] }
+        ] }];
+        if (input.compare) groups.push(
+          { provider: 'cloudflare', rows: ['1.1.1.1', '1.0.0.1'].map(server => ({ server, answers: [answer, answer] })) },
+          { provider: 'quad9', rows: [{ server: '9.9.9.9', state: 'outside' }] }
+        );
+        return { tunnel: window.simulatedNetwork.tunnel, groups };
+      },
       deviceTestStart: async input => {
         window.deviceTest = { device: input.ip, url: 'http://192.168.10.8:4545/polwave-fixture', passed: false };
         return window.deviceTest;
@@ -56,7 +72,7 @@ async function open(page, options = {}) {
       copy: async value => { window.copiedValue = value; return { ok: true }; }
     } });
   }, { gatewayNetwork: options.network ?? network, platform: options.platform ?? 'darwin',
-    helper: options.helper ?? true, egress: ipAnswer, routes });
+    helper: options.helper ?? true, egress: ipAnswer, routes, catalog });
   await page.goto(appURL);
   await expect(page.getByText('Wi-Fi detected', { exact: true })).toBeVisible();
   return unexpected;
@@ -162,6 +178,37 @@ test('Windows shell labels diagnostic-only status without offering gateway start
   await expect(setup(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Open diagnostics' }).first().click();
   await expect(page.getByRole('heading', { name: 'Network details' })).toBeVisible();
+  await page.getByRole('button', { name: 'Gaming', exact: true }).click();
+  await expect(page.getByText('Game guides work on Windows.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check game DNS' })).toHaveCount(0);
+});
+
+test('Gaming opens official links, compares DNS only on opt-in, and leaves sharing running', async ({ page }) => {
+  const unexpected = await open(page);
+  await page.evaluate(() => { window.simulatedStatus = { phase: 'running', available: true, revision: 'active' }; });
+  await page.getByRole('button', { name: 'Gaming', exact: true }).click();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('button', { name: 'EA SPORTS FC 27' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(main.getByRole('group', { name: 'Choose a game' }).getByRole('button')).toHaveCount(5);
+  await main.getByRole('button', { name: 'Verify EA account link' }).click();
+  expect(await page.evaluate(() => window.gameLink)).toEqual({ game: 'fc', link: 'account' });
+  await main.getByRole('button', { name: 'Check game DNS' }).click();
+  await expect(main.getByText('Timed out')).toBeVisible();
+  expect(await page.evaluate(() => window.gameInput)).toEqual({ game: 'fc', compare: false });
+  await expect(main.getByRole('button', { name: 'Copy DNS pair' })).toHaveCount(0);
+  await main.getByRole('checkbox', { name: 'Compare with Cloudflare and Quad9' }).check();
+  await main.getByRole('button', { name: 'Check game DNS' }).click();
+  await expect(main.getByText('Skipped. The resolver is outside the VPN route.')).toBeVisible();
+  await main.getByRole('button', { name: 'Copy DNS pair' }).click();
+  expect(await page.evaluate(() => window.copiedValue)).toBe('1.1.1.1\n1.0.0.1');
+  expect(await page.evaluate(() => window.simulatedStatus.revision)).toBe('active');
+  await main.getByRole('button', { name: 'Fortnite' }).click();
+  await expect(main.getByText('Timed out')).toHaveCount(0);
+  await expect(main.getByText(/compare your displayed ping/)).toBeVisible();
+  await page.evaluate(() => { window.gameCheckError = 'gameRouteChanged'; });
+  await main.getByRole('button', { name: 'Check game DNS' }).click();
+  await expect(main.getByText(/The VPN route or DNS changed/)).toBeVisible();
+  expect(unexpected).toEqual([]);
 });
 
 test('WCAG automated checks for dashboard, setup, and Persian diagnostics', async ({ page }) => {
@@ -177,10 +224,19 @@ test('WCAG automated checks for dashboard, setup, and Persian diagnostics', asyn
   await page.getByRole('button', { name: 'Change language to Persian' }).click();
   await page.getByRole('button', { name: 'عیب‌یابی', exact: true }).click();
   await audit();
+  await page.getByRole('button', { name: 'بازی آنلاین', exact: true }).click();
+  await page.getByRole('checkbox', { name: /Cloudflare/ }).check();
+  await page.getByRole('button', { name: 'بررسی DNS بازی' }).click();
+  await expect(page.getByRole('button', { name: 'کپی جفت DNS' })).toBeVisible();
+  await audit();
 });
 
 test('no width overflow at compact and desktop viewports in both directions', async ({ page }) => {
   await open(page);
+  await page.getByRole('button', { name: 'Gaming', exact: true }).click();
+  await page.getByRole('checkbox', { name: /Cloudflare/ }).check();
+  await page.getByRole('button', { name: 'Check game DNS' }).click();
+  await expect(page.getByRole('button', { name: 'Copy DNS pair' })).toBeVisible();
   for (const width of [390, 720, 1400]) {
     await page.setViewportSize({ width, height: 840 });
     for (const locale of ['en', 'fa']) {

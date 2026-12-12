@@ -31,6 +31,10 @@
 
 **[راهنمای کامل نصب و راه‌اندازی](docs/setup.fa.md)** · [عیب‌یابی تلویزیون و وی‌پی‌ان](docs/connection-checks.fa.md)
 
+<p dir="rtl">اگر ایکس‌باکس وصل است ولی FC 27 وارد بخش آنلاین نمی‌شود، در نسخهٔ آزمایشی به «بازی آنلاین» برو. می‌توانی وضعیت سرورها را ببینی و روی مک، DNSها را در همان اتصال وی‌پی‌ان مقایسه کنی. برای Fortnite، Rocket League، Apex Legends و Call of Duty / Warzone هم راهنما وجود دارد.</p>
+
+[راهنمای بازی آنلاین](docs/connection-checks.fa.md#ایکس‌باکس-وصل-است-ولی-fc-27-یا-بازی-دیگری-آنلاین-نمی‌شود) · [دانلود نسخه‌های آزمایشی از گیت‌هاب](https://github.com/ramt11n/polwave/releases)
+
 [![صفحهٔ فارسی راه‌اندازی دستگاه](docs/images/setup-fa.png)](docs/images/setup-fa.png)
 
 ## به‌روزرسانی

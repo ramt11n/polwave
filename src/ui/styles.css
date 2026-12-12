@@ -283,5 +283,20 @@ legend { color: var(--text); padding: 0 0 7px; font-weight: 720; }
 .device-list .button[aria-pressed=true] { border-color: #467365; color: var(--mint); background: #172923; }
 .inline-option { display: flex; align-items: center; gap: .5rem; font-size: 12px; }
 .inline-option input { accent-color: var(--accent); }
+.game-picker { display: flex; flex-wrap: wrap; gap: .55rem; margin-block-end: 15px; }
+.game-picker .button[aria-pressed=true] { border-color: #9c82e0; color: #eee5ff; background: #30264a; }
+.game-help { display: flex; align-items: flex-start; flex-direction: column; }
+.game-help p { flex: 1; }
+.game-result { margin-block-start: 12px; border: 1px solid var(--stroke); border-radius: 12px; padding: 14px; }
+.game-result h3 { margin: 0; font-size: 15px; }
+.game-result ul { margin-block: 8px; padding-inline-start: 0; list-style: none; }
+.game-result li + li { border-block-start: 1px solid var(--stroke); margin-block-start: 8px; padding-block-start: 8px; }
+.game-result li > strong { color: var(--violet); font-size: 13px; }
+.game-result dl { margin-block: 0; }
+.game-result dt { overflow-wrap: anywhere; }
+@media (max-width: 470px) {
+  .sidebar { flex-wrap: wrap; }
+  .sidebar nav { flex-wrap: wrap; }
+}
 .route-node { max-inline-size: 100%; }
 .node-detail { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }

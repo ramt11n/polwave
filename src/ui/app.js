@@ -11,7 +11,7 @@ const save = (key, value) => {
   catch { /* The current session still works if browser storage is disabled. */ }
 };
 const devices = ['xbox', 'ps', 'tv', 'other'];
-const navigation = { connection: 'route', diagnostics: 'pulse', settings: 'gear', support: 'heart' };
+const navigation = { connection: 'route', gaming: 'game', diagnostics: 'pulse', settings: 'gear', support: 'heart' };
 const safe = value => String(value ?? '').replace(/[&<>"']/g, character =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const bdi = value => '<bdi dir="ltr" class="number">' + safe(value) + '</bdi>';
@@ -23,6 +23,10 @@ let profiles = Array.isArray(storedDevices) ? storedDevices.filter(item => item 
   && /^[a-z0-9-]{1,50}$/i.test(item.id) && ['ip', 'dns1', 'dns2'].every(key => typeof item[key] === 'string')).slice(0, 16) : [];
 let profile = profiles.find(item => item.id === get('selected-device', null)) ?? profiles[0] ?? null;
 let connectivity = null;
+let gameProfiles = [];
+let selectedGame = get('game', 'fc');
+let gameResult = null;
+let compareGameDNS = false;
 let localCheck = null;
 let endpointLookup = false;
 let cfg = null;
@@ -235,6 +239,64 @@ function diagnosticsPage() {
       <span>${txt('regionCopy')}</span></div></div>`;
 }
 
+function gamingPage() {
+  const game = gameProfiles.find(item => item.id === selectedGame);
+  const ready = supported && network?.tunnel && network.route === network.tunnel.name;
+  return `<div class="page-intro"><div><h1>${txt('gaming')}</h1><p>${txt('gamingIntro')}</p></div></div>
+    ${game ? `<div class="game-picker" role="group" aria-label="${txt('gamePicker')}">
+      ${gameProfiles.map(item => `<button class="button quiet" type="button" data-action="pick-game-${safe(item.id)}"
+        aria-pressed="${item.id === selectedGame}"><bdi>${safe(item.name)}</bdi></button>`).join('')}
+    </div>
+    <div class="two-col">
+      <section class="surface info-card game-help">${panelTitle('check', 'gameSignIn')}
+        <p>${txt('gameSignIn-' + game.id)}</p>
+        <div class="update-control">${action('game-link-status', 'gameStatus', 'quiet', 'globe')}
+          ${game.links.includes('account') ? action('game-link-account', 'gameAccount', 'quiet') : ''}</div>
+      </section>
+      <section class="surface info-card game-help">${panelTitle('pulse', 'gameLag')}
+        <p>${txt('gameLag-' + game.id)}</p>
+        ${action('game-link-guide', 'gameGuide', 'quiet', 'info')}
+      </section>
+    </div>
+    <section class="surface info-card">${panelTitle('route', 'gameConsole')}
+      <p>${txt('gameConsoleHelp')}</p>
+      ${action('game-link-xbox', 'gameXboxStatus', 'quiet', 'globe')}
+    </section>
+    <section class="surface info-card">${panelTitle('globe', 'gameDns')}
+      <p>${txt('gameDnsHelp')}</p>
+      <p>${game.hosts.map(bdi).join(' · ')}</p>
+      ${supported ? `<label class="inline-option"><input id="game-compare-dns" type="checkbox"
+        ${compareGameDNS ? 'checked' : ''} ${busyAction === 'game-check' ? 'disabled' : ''}>
+        <span>${txt('gameCompareDns')}</span></label>
+      <p>${txt('gameCompareHelp')}</p>
+      ${ready ? action('game-check', 'gameRun', 'primary', 'pulse', !!busyAction)
+        : `<p class="notice warning">${txt(loading ? 'work' : 'gameNeedsVPN')}</p>`}
+      <div role="status" aria-busy="${busyAction === 'game-check'}">${gameResult?.error
+        ? `<p class="notice warning">${txt(gameResult.error)}</p>` : gameResult ? gamingResults(game) : ''}</div>`
+        : `<p class="notice">${txt('gameWindows')}</p>`}
+    </section>` : `<p role="status">${txt(gameProfiles.length ? 'systemError' : 'gameLoading')}</p>`}`;
+}
+
+function gamingResults(game) {
+  const groups = gameResult.groups;
+  const baseline = groups[0].rows.filter(row => row.answers);
+  const answered = row => row.answers?.every(answer => answer.state === 'answered');
+  const complete = baseline.some(answered);
+  const alternatives = groups.slice(1).filter(group => group.rows.length === 2 && group.rows.every(answered));
+  const tryAlternative = baseline.length > 0 && !complete && alternatives.length > 0;
+  const guidance = complete ? 'gameDnsHealthy' : tryAlternative ? 'gameDnsAlternative'
+    : baseline.length ? 'gameDnsInconclusive' : 'gameDnsNoBaseline';
+  return `<p class="notice"><span>${txt(guidance)}</span></p>
+    ${groups.map(group => `<div class="game-result"><h3>${txt('gameProvider-' + group.provider)}</h3>
+      ${group.rows.length ? `<ul>${group.rows.map(row => `<li><strong>${bdi(row.server)}</strong>
+        ${row.state === 'outside' ? `<p>${txt('gameAnswer-outside')}</p>` : `<dl>${row.answers.map((answer, index) =>
+          `<div class="detail-row"><dt>${bdi(game.hosts[index])}</dt><dd>${txt('gameAnswer-' + answer.state)}
+          ${answer.ms === undefined ? '' : ` · ${bdi(answer.ms)} ${txt('unitsMs')}`}</dd></div>`).join('')}</dl>`}
+      </li>`).join('')}</ul>` : `<p>${txt('gameNoServers')}</p>`}
+      ${tryAlternative && alternatives.includes(group) ? action('copy-game-' + group.provider, 'gameCopyDns', 'quiet', 'copy') : ''}
+    </div>`).join('')}`;
+}
+
 function updatesPanel() {
   const phase = 'update' + updateState.phase[0].toUpperCase() + updateState.phase.slice(1);
   const waiting = ['checking', 'downloading', 'installing', 'waiting'].includes(updateState.phase);
@@ -311,7 +373,7 @@ function render() {
   $('#skip').textContent = t('skip');
   $('#sidebar').innerHTML = sidebar();
   $('#topbar').innerHTML = topbar();
-  $('#main').innerHTML = { connection: connectionPage, diagnostics: diagnosticsPage, settings: settingsPage, support: supportPage }[page]();
+  $('#main').innerHTML = { connection: connectionPage, gaming: gamingPage, diagnostics: diagnosticsPage, settings: settingsPage, support: supportPage }[page]();
   if (focused && !wizard.open) {
     document.querySelector(`[data-action="${CSS.escape(focused)}"]:not(:disabled)`)?.focus({ preventScroll: true });
   }
@@ -430,6 +492,10 @@ async function refresh(force = false) {
       egress = null;
       match = null;
     }
+    if (gameResult?.tunnel && (seen?.route !== gameResult.tunnel.name || seen?.tunnel?.ip !== gameResult.tunnel.ip
+      || JSON.stringify(seen?.dns) !== JSON.stringify(network?.dns))) {
+      gameResult = { error: 'gameRouteChanged' };
+    }
     const previous = session;
     if (seen && !seen.error) network = seen;
     else if (nextError) network = null;
@@ -520,6 +586,36 @@ async function navigate(name) {
 
 async function handle(name, button) {
   if (name.startsWith('nav-')) return navigate(name.slice(4));
+  if (name.startsWith('pick-game-')) {
+    const id = name.slice(10);
+    if (!gameProfiles.some(game => game.id === id) || id === selectedGame) return;
+    selectedGame = id;
+    gameResult = null;
+    save('game', selectedGame);
+    render();
+    return;
+  }
+  if (name.startsWith('game-link-')) return task(name, () => desktop.openGameLink({ game: selectedGame, link: name.slice(10) }));
+  if (name.startsWith('copy-game-')) {
+    const group = gameResult?.groups?.find(item => item.provider === name.slice(10));
+    if (!group || !network?.tunnel || gameResult.tunnel.name !== network.route || gameResult.tunnel.ip !== network.tunnel.ip) return;
+    const result = await task(name, () => desktop.copy(group.rows.map(row => row.server).join('\n')));
+    if (result?.ok) announce(t('copied'));
+    return;
+  }
+  if (name === 'game-check') {
+    const game = selectedGame;
+    gameResult = null;
+    await task(name, async () => {
+      const result = await desktop.gameCheck({ game, compare: compareGameDNS });
+      if (game === selectedGame) gameResult = result;
+      return result;
+    });
+    if (page === 'gaming' && document.activeElement === document.body) {
+      $('[data-action="game-check"]')?.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (['set-en', 'set-fa', 'toggle-lang'].includes(name)) {
     lang = name === 'toggle-lang' ? (lang === 'en' ? 'fa' : 'en') : name.slice(4);
     save('lang', lang);
@@ -698,6 +794,12 @@ function acceptUpdateState(value) {
 $('#update-overlay').addEventListener('cancel', event => event.preventDefault());
 document.addEventListener('change', event => {
   if (event.target.id === 'endpoint-lookup') endpointLookup = event.target.checked;
+  if (event.target.id === 'game-compare-dns') {
+    compareGameDNS = event.target.checked;
+    gameResult = null;
+    render();
+    $('#game-compare-dns')?.focus({ preventScroll: true });
+  }
   if (event.target.id !== 'donation-route') return;
   selectedRoute = event.target.value;
   render();
@@ -709,11 +811,17 @@ desktop?.supportRoutes?.().then(routes => {
   if (Array.isArray(routes)) receiveRoutes = routes;
   if (page === 'support') render();
 }).catch(() => {});
+desktop?.gameProfiles?.().then(items => {
+  if (!Array.isArray(items)) return;
+  gameProfiles = items;
+  if (!gameProfiles.some(game => game.id === selectedGame)) selectedGame = gameProfiles[0]?.id;
+  if (page === 'gaming') render();
+}).catch(() => {});
 render();
 void refresh();
 setInterval(() => {
   if (document.hidden || busyAction) return;
-  const quickCheck = session.phase === 'running' || localCheck || page === 'diagnostics';
+  const quickCheck = session.phase === 'running' || localCheck || page === 'diagnostics' || page === 'gaming';
   if (quickCheck || Date.now() - lastScan >= 15000) void refresh();
 }, 4000);
 document.addEventListener('visibilitychange', () => {

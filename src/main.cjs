@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const network = require('./network.cjs');
 const diagnostics = require('./diagnostics.cjs');
+const gaming = require('./gaming.cjs');
 const gateway = require('./gateway.cjs');
 const { createDeviceCheck } = require('./device-check.cjs');
 const { createUpdater } = require('./updater.cjs');
@@ -40,11 +41,12 @@ let window;
 let exitProbe = false;
 let speedProbe = false;
 let connectionProbe = false;
+let gameProbe = false;
 const deviceCheck = createDeviceCheck();
 const updates = createUpdater({
   app,
   safeToInstall: async () => {
-    if (gateway.busy() || exitProbe || speedProbe || connectionProbe) return false;
+    if (gateway.busy() || exitProbe || speedProbe || connectionProbe || gameProbe) return false;
     return (await gateway.status()).phase !== 'running' && !gateway.busy();
   },
   publish: state => { if (window && !window.isDestroyed()) window.webContents.send('polwave:updates', state); }
@@ -93,6 +95,20 @@ register('openCommunity', async choice => {
   if (!url) return { error: 'systemError' };
   await shell.openExternal(url);
   return { ok: true };
+});
+register('gameProfiles', () => gaming.catalog);
+register('openGameLink', async input => {
+  const url = gaming.externalTarget(input);
+  if (!url) return { error: 'systemError' };
+  await shell.openExternal(url);
+  return { ok: true };
+});
+register('gameCheck', async input => {
+  if (gameProbe) return { error: 'testBusy' };
+  if (updates.snapshot().phase === 'installing') return { error: 'updateInProgress' };
+  gameProbe = true;
+  try { return await gaming.check(input); }
+  finally { gameProbe = false; }
 });
 register('updateStatus', updates.snapshot);
 register('updateCheck', () => updates.check(true));
