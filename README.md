@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/branding/cover-en.webp">
-    <img src="docs/branding/cover-en.gif" width="100%" alt="Polwave. Your VPN on your console. A signal moves from the VPN through a Mac and to a console on the same Wi-Fi.">
+    <img src="docs/branding/cover-en.gif" width="100%" alt="Polwave. VPN sharing for your devices. macOS sharing and Windows diagnostics for connections to smart TVs, PlayStation, Xbox, and other devices.">
   </picture>
 </p>
 
@@ -16,9 +16,9 @@
 [![Build checks](https://github.com/ramt11n/polwave/actions/workflows/verify.yml/badge.svg)](https://github.com/ramt11n/polwave/actions/workflows/verify.yml)
 [![License](https://img.shields.io/badge/license-MIT-91e5c4)](LICENSE)
 
-# Polwave
+# Polwave · VPN sharing for your devices
 
-Share your Mac’s existing VPN with an Xbox, PlayStation, TV, or other devices on the same Wi-Fi. Polwave finds the Mac’s route, shows the network settings to enter on your device, and lets you compare the public IPv4 on both devices.
+Polwave is a local VPN bridge project for Windows PCs and Macs. It’s designed for smart TVs, PlayStation 5, Xbox, and other devices with configurable network settings. The current macOS build shares an existing VPN with devices on the same Wi-Fi. The Windows build provides connection diagnostics and opens Windows Mobile hotspot settings. A built-in Windows gateway is planned.
 
 ## Download Polwave
 
@@ -28,13 +28,13 @@ Share your Mac’s existing VPN with an Xbox, PlayStation, TV, or other devices 
 | **[Windows x64 installer](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe)** | Route and speed diagnostics, plus a shortcut to Windows Mobile hotspot settings. Windows 10/11 x64. |
 | [Release notes and all files](https://github.com/ramt11n/polwave/releases/latest) · [SHA-256 checksums](https://github.com/ramt11n/polwave/releases/latest/download/SHA256SUMS.txt) | Preview builds. See the [installation notes](docs/setup.md) for signing and support details. |
 
-### Get a console online
+### Share with a device from macOS
 
-1. Install Polwave and its network helper on the Mac. Connect your VPN, and put the Mac and console on the same Wi-Fi.
+1. Install Polwave and its network helper on the Mac. Connect your VPN and put the Mac and receiving devices on the same Wi-Fi.
 2. Select **Set up a device** or **Add device**. Enter each device’s current IPv4 and make a note of its existing IP and DNS settings.
 3. Press **Start sharing**. Open **Setup values** for each device and apply the values shown. Use **Verify** to compare exit addresses. Press **Stop sharing** to end the session.
 
-[Full macOS and Windows setup guide](docs/setup.md) · [Smart TV and VPN troubleshooting](docs/connection-checks.md) · [راهنمای نصب و راه‌اندازی فارسی](docs/setup.fa.md)
+[macOS setup guide](docs/setup.md#macos-13-and-later) · [Windows setup guide](docs/setup.md#windows-10-and-11-x64) · [Smart TV and VPN troubleshooting](docs/connection-checks.md) · [راهنمای نصب و راه‌اندازی فارسی](docs/setup.fa.md)
 
 [![Polwave connection dashboard with Shadowrocket, an active TV, and a paused Xbox](docs/images/connection.png)](docs/images/connection.png)
 
@@ -46,7 +46,7 @@ Polwave checks GitHub at launch and every six hours while open. A verified updat
 
 ## Compatibility and privacy
 
-The Mac gateway requires a routable IPv4 VPN tunnel and a device with manually configurable IPv4. The launch, route inspection, and recovery code have been tested. Live console forwarding, multiplayer, and IPv6 leak behavior still need physical-device verification. Devices can continue using their router directly over IPv6. [Test evidence and supported platforms](docs/verification.md)
+The Mac gateway requires a routable IPv4 VPN tunnel and a device with manually configurable IPv4. The launch, route inspection, and recovery code have been tested. Forwarding to physical devices, multiplayer, and IPv6 leak behavior still need verification. Devices can continue using their router directly over IPv6. [Test evidence and supported platforms](docs/verification.md)
 
 Basic setup works offline and needs no account. Optional external services include GitHub for updates, IPinfo for the public IPv4 check, and Cloudflare for the small speed test. Network profiles stay on the computer. [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Connectivity research for Iran](docs/iran.md)
 

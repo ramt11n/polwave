@@ -9,7 +9,7 @@
 3. Connect an existing VPN with an IPv4 tunnel. Put the receiving devices and Mac on the same Wi-Fi. Use a regular Wi-Fi network that lets devices communicate with each other.
 4. Choose **Set up a device** or **Add device**. Enter the IPv4 already assigned to the device. Write down its existing IP and DNS settings. If your router supports reservations, reserving the address keeps it stable.
 5. Choose **Start sharing** and follow the macOS administrator prompt. Open **Setup values** for each device and apply its IPv4, mask, gateway, and DNS.
-6. In **Verify**, check the Mac’s public IPv4. Open `ipinfo.io` on your device, enter the device’s reported IPv4, and compare. Then run the console’s network and multiplayer tests. On devices without a browser, the public IPv4 check remains pending.
+6. In **Verify**, check the Mac’s public IPv4. Open `ipinfo.io` on your device, enter the device’s reported IPv4, and compare. On devices without a browser, use their built-in connection test. For a console, also run its multiplayer test.
 7. Choose **Stop sharing** before restoring the device’s original IP and DNS settings. If both were Automatic, select Automatic again.
 
 | Device | Where to enter the settings |
@@ -38,8 +38,8 @@ The macOS preview uses ad-hoc code signing and the Windows installer has no Auth
 | --- | --- |
 | IPv4 forwarding is already on | Stop the existing Internet Sharing or earlier manual gateway using that setup’s own cleanup steps. |
 | No tunnel, or DNS routes outside it | Reconnect the VPN in full-tunnel mode and refresh. Use DNS addresses that route into that tunnel. |
-| The console is offline | Check the console’s IPv4, subnet mask, Mac gateway, and Wi-Fi network. Guest networks may block local device traffic. |
-| The public IPv4 addresses differ | Check the console’s gateway and IP version. Some consoles use the router directly over IPv6. Some VPNs reject forwarded packets. |
+| The receiving device is offline | Check its IPv4, subnet mask, Mac gateway, and Wi-Fi network. Guest networks may block local device traffic. |
+| The public IPv4 addresses differ | Check the device’s gateway and IP version. Some devices use the router directly over IPv6. Some VPNs reject forwarded packets. |
 | NAT or voice chat fails | Run the console’s own multiplayer test. A working public IPv4 check leaves inbound reachability untested. |
 | Recovery needed | Use **Settings → Restore network settings**, then restore the receiver’s original settings separately. |
 

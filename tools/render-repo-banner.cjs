@@ -15,7 +15,7 @@ async function renderBanner(browser, language, work) {
   const page = await browser.newPage({ viewport: { width: 1080, height: 330 } });
   const direction = fa ? 'rtl' : 'ltr';
   const [manrope, vazir] = await Promise.all(['manrope', 'vazirmatn'].map(font));
-  const names = fa ? ['وی‌پی‌ان', 'مک', 'کنسول'] : ['VPN', 'Mac', 'Console'];
+  const names = fa ? ['وی‌پی‌ان', 'ویندوز / مک', 'دستگاه‌ها'] : ['VPN', 'Windows PC / Mac', 'Your devices'];
   await page.setContent(`<!doctype html><html lang="${language}" dir="${direction}"><meta charset="utf-8"><style>
     @font-face { font-family: M; src: url(${manrope}); font-weight:200 800; }
     @font-face { font-family: V; src: url(${vazir}); font-weight:100 900; }
@@ -45,13 +45,14 @@ async function renderBanner(browser, language, work) {
     </style>
     <main>
       <section><div class="logo"><span class="glyph">∿</span><span>Polwave</span></div>
-        <h1>${fa ? 'وی‌پی‌ان مک،<span>روی کنسول</span>' : 'Your VPN.<span>On your console.</span>'}</h1>
-        <p>${fa ? 'هر دو دستگاه روی همان وای‌فای' : 'Both devices stay on the same Wi-Fi.'}</p>
+        <h1>${fa ? 'وی‌پی‌ان کامپیوتر<span>روی دستگاه‌هایت</span>' : 'VPN sharing<span>for your devices</span>'}</h1>
+        <p>${fa ? 'تلویزیون هوشمند، پلی‌استیشن، ایکس‌باکس و بیشتر' : 'Smart TVs, PlayStation, Xbox, and more'}</p>
       </section>
       <section class="graph" aria-hidden="true">
         <div class="caption">${fa ? 'مسیر اتصال' : 'Connection path'}</div><canvas width="560" height="280"></canvas>
         <div class="nodes">${names.map((name, i) => `<div class="node"><i>${['◇', '▣', '⊕'][i]}</i>${name}</div>`).join('')}</div>
-        <div class="foot"><span>${fa ? 'اشتراک IPv4' : 'IPv4 sharing'}</span><strong>● macOS</strong></div>
+        <div class="foot"><span>${fa ? 'نسخهٔ فعلی' : 'Current release'}</span>
+          <strong>${fa ? 'اشتراک در مک · عیب‌یابی در ویندوز' : 'macOS sharing · Windows diagnostics'}</strong></div>
       </section>
     </main>
   `);
