@@ -15,7 +15,7 @@ body {
 a { color: #cbb8ff; text-underline-offset: .22em; }
 a:focus-visible { outline: 2px solid #e8ddff; outline-offset: 4px; }
 .shell { inline-size: min(100% - 2.5rem, 76rem); margin-inline: auto; }
-.topbar, .topbar nav, .actions, .footer { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.topbar, .topbar nav, .footer { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
 .topbar { justify-content: space-between; padding-block: 1rem; border-block-end: 1px solid #43375b; }
 .topbar a { padding-block: .35rem; }
 .brand { color: inherit; font-size: 1.25rem; font-weight: 750; text-decoration: none; }
@@ -27,9 +27,9 @@ p { color: #d3cae2; }
 .hero p { max-inline-size: 52ch; }
 .note { font-size: .92rem; color: #c8bfd7; }
 .preview { display: block; max-inline-size: 100%; block-size: auto; border: 1px solid #584776; border-radius: 1rem; box-shadow: 0 1.5rem 4rem #0a091166; }
-.primary, .secondary { display: inline-block; padding: .65rem .95rem; border: 1px solid #74629a; border-radius: .55rem; font-weight: 680; text-decoration: none; }
-.primary { color: #1c1433; background: #c4aaff; }
-.secondary { color: inherit; background: #251e3c; }
+.actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.download { display: grid; place-items: center; padding: .65rem .55rem; border: 1px solid #a68ce2; border-radius: .55rem; color: #1c1433; background: #c4aaff; font-weight: 680; text-align: center; text-decoration: none; }
+.download:hover { background: #d6c3ff; }
 .guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; margin-block-end: 3rem; }
 .guide-grid section { padding: clamp(1.05rem, 3vw, 1.65rem); background: #1a192d; border: 1px solid #483d60; border-radius: 1rem; }
 h2 { font-size: 1.15rem; line-height: 1.4; margin-block-start: 0; }
