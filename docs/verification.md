@@ -71,5 +71,5 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 ## 0.3.2 Mac download preview
 
 - Both DMGs mounted and passed checksum, architecture, bundle integrity, and embedded network helper checks.
-- The app copied from the Apple Silicon DMG launched and read the Wi-Fi and VPN route. Intel launch remains pending on physical Intel hardware.
+- The app copied from the Apple Silicon DMG launched and read the Wi-Fi and VPN route. The Intel build also launched and passed the route check through Rosetta. A launch on physical Intel hardware remains pending.
 - Gatekeeper rejected a standalone assessment of the unnotarized preview. The installation guide describes Apple’s per-app first-open approval and the local source build option. [Apple’s first-open guidance](https://support.apple.com/en-us/102445)
