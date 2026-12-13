@@ -84,3 +84,9 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 
 - macOS and Windows automation verified the preview selector, version ordering, tag matching, signature checks and status messages. The Apple Silicon, Intel, universal Mac and Windows packages passed the release staging checks. [Automated tests](https://github.com/ramt11n/polwave/actions/runs/49041586121) · [Release staging](https://github.com/ramt11n/polwave/actions/runs/49041681170)
 - An isolated copy of the packaged 0.3.2 Apple Silicon app installed 0.3.4 at its existing path using the exact signed release archive. The test supplied the signed GitHub files from local disk and ran the real updater and replacement worker. Its Persian language setting and automatic-update preference persisted. The preview switch was off by default and persisted when enabled.
+
+## 0.3.5 Device DNS
+
+- Unit and UI tests cover validated custom IPv4 addresses, the Iranian and public preset list, saved profiles, English and Persian setup, and keeping DNS-only profiles out of active VPN-sharing rules.
+- The packaged Apple Silicon app opened the DNS-only wizard, saved a 403 Online profile through the actual Electron interface, and returned the same gateway state before and after the operation. [Release build and packaged smoke test](https://github.com/ramt11n/polwave/actions/runs/49123443276)
+- The console’s network test and a live match on the selected ISP are the checks for access and latency. This release was tested without access to a physical console.
