@@ -2,9 +2,10 @@ const { test, expect } = require('@playwright/test');
 const { AxeBuilder } = require('@axe-core/playwright');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { validateDevice } = require('../src/network.cjs');
+const { validateDevice, validateDNS } = require('../src/network.cjs');
 const { routes } = require('../src/community.cjs');
 const { catalog } = require('../src/gaming.cjs');
+const dnsPresets = require('../src/dns-presets.cjs');
 
 const appURL = pathToFileURL(path.resolve('src/ui/index.html')).href;
 const network = { platform: 'mac', provider: { name: 'Shadowrocket', confirmed: true, serverIP: null }, lan: { name: 'en0', ip: '192.168.10.8', mask: '255.255.255.0',
@@ -16,8 +17,12 @@ const ipAnswer = { ip: '203.0.113.8', city: 'Amsterdam', region: '', country: 'N
 async function open(page, options = {}) {
   const unexpected = [];
   page.on('pageerror', error => unexpected.push(error.message));
-  await page.exposeFunction('validateFixture', input => validateDevice(input, network.lan));
-  await page.addInitScript(({ gatewayNetwork, platform, helper, egress, routes, catalog }) => {
+  await page.exposeFunction('validateFixture', input => {
+    if (input.mode !== 'dns') return validateDevice(input, network.lan);
+    const result = validateDNS(input);
+    return result.error === 'invalidDns' ? { error: 'directInvalidDns' } : result;
+  });
+  await page.addInitScript(({ gatewayNetwork, platform, helper, egress, routes, catalog, dnsPresets }) => {
     window.simulatedNetwork = gatewayNetwork;
     window.simulatedStatus = { phase: 'idle', available: helper };
     window.fixtureUpdate = { phase: 'idle', version: '0.2.0', enabled: true, includePreviews: localStorage.getItem('preview-fixture') === 'true' };
@@ -51,6 +56,7 @@ async function open(page, options = {}) {
       },
       connectivity: async () => ({ dns: true, https: ['passed', 'certificate'] }),
       gameProfiles: async () => catalog,
+      dnsPresets: async () => dnsPresets,
       openGameLink: async choice => { window.gameLink = choice; return { ok: true }; },
       gameCheck: async input => {
         window.gameInput = input;
@@ -78,7 +84,7 @@ async function open(page, options = {}) {
       copy: async value => { window.copiedValue = value; return { ok: true }; }
     } });
   }, { gatewayNetwork: options.network ?? network, platform: options.platform ?? 'darwin',
-    helper: options.helper ?? true, egress: ipAnswer, routes, catalog });
+    helper: options.helper ?? true, egress: ipAnswer, routes, catalog, dnsPresets });
   await page.goto(appURL);
   await expect(page.getByText('Wi-Fi detected', { exact: true })).toBeVisible();
   return unexpected;
@@ -189,6 +195,69 @@ test('Windows shell labels diagnostic-only status without offering gateway start
   await expect(page.getByRole('button', { name: 'Check game DNS' })).toHaveCount(0);
 });
 
+test('a direct DNS profile stays out of an active macOS VPN sharing session', async ({ page }) => {
+  const unexpected = await open(page);
+  await reachInstructions(page);
+  const dialog = page.getByRole('dialog');
+  const start = () => dialog.getByRole('button', { name: 'Start sharing', exact: true }).click();
+  await start();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Set up device DNS', exact: true }).click();
+  const mode = dialog.getByLabel('Connection mode');
+  await expect(mode).toHaveValue('dns');
+  await mode.selectOption('vpn');
+  await dialog.getByLabel('Device IPv4', { exact: true }).fill('192.168.10.60');
+  await mode.selectOption('dns');
+  await dialog.getByLabel('Device name (optional)').fill('Direct Xbox');
+  await dialog.getByLabel('DNS provider').selectOption({ label: 'Radar Game' });
+  await expect(dialog.getByLabel('Primary DNS', { exact: true })).toHaveValue('10.202.10.10');
+  await expect(dialog.getByText('Availability depends on your ISP.', { exact: false })).toBeVisible();
+  await mode.selectOption('vpn');
+  await expect(dialog.getByLabel('Device IPv4', { exact: true })).toHaveValue('192.168.10.60');
+  await mode.selectOption('dns');
+  await expect(dialog.getByLabel('DNS provider')).toHaveValue('radar');
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Apply DNS on your device' })).toBeVisible();
+  await expect(dialog.getByText('10.202.10.11', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('192.168.10.8', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Start sharing', exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  expect(await page.evaluate(() => window.lastConfiguration ?? null)).toBeNull();
+  await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  await page.getByRole('button', { name: 'Start sharing', exact: true }).click();
+  expect(await page.evaluate(() => window.lastStart.devices.map(device => device.ip))).toEqual(['192.168.10.26']);
+  const dns = page.getByRole('listitem').filter({ hasText: 'Direct Xbox' });
+  await expect(dns.getByText('DNS only')).toBeVisible();
+  await expect(dns.getByRole('button', { pressed: true })).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});
+
+test('Windows can save and reopen a Persian custom DNS-only setup without a VPN or helper', async ({ page }) => {
+  await open(page, { platform: 'win32', helper: false, network: { ...network, tunnel: null } });
+  await page.getByRole('button', { name: 'Change language to Persian' }).click();
+  await page.getByRole('button', { name: 'تنظیم DNS دستگاه' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('سرویس DNS').selectOption('xodns');
+  await expect(dialog.getByText(/در پنل سرویس ثبت کنید/)).toBeVisible();
+  await dialog.getByLabel('DNS اصلی', { exact: true }).fill('invalid');
+  await expect(dialog.getByLabel('سرویس DNS')).toHaveValue('');
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog.getByRole('alert')).toContainText('یک نشانی IPv4 معتبر');
+  await dialog.getByLabel('DNS اصلی', { exact: true }).fill('۱۹۲.۱۶۸.۱۰.۲');
+  await dialog.getByLabel('DNS دوم (اختیاری)', { exact: true }).fill('');
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog.getByRole('heading', { name: 'وارد کردن DNS روی دستگاه' })).toBeVisible();
+  await expect(dialog.locator('bdi').getByText('192.168.10.2')).toHaveAttribute('dir', 'ltr');
+  await dialog.getByRole('button', { name: 'کپی DNS اصلی' }).click();
+  expect(await page.evaluate(() => window.copiedValue)).toBe('192.168.10.2');
+  await page.reload();
+  const card = page.getByRole('listitem').filter({ hasText: 'فقط DNS' });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: /مقادیر/ }).click();
+  await expect(dialog.getByText('192.168.10.2', { exact: true })).toBeVisible();
+});
+
 test('Gaming opens official links, compares DNS only on opt-in, and leaves sharing running', async ({ page }) => {
   const unexpected = await open(page);
   await page.evaluate(() => { window.simulatedStatus = { phase: 'running', available: true, revision: 'active' }; });
@@ -225,6 +294,10 @@ test('WCAG automated checks for dashboard, setup, and Persian diagnostics', asyn
   };
   await audit();
   await setup(page).click();
+  await audit();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Set up device DNS', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('DNS provider').selectOption('403');
   await audit();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Change language to Persian' }).click();

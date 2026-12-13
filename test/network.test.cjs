@@ -3,8 +3,9 @@ const test = require('node:test');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const {
-  numberOf, asciiDigits, subnetOf, validateDevice, routeFields, parseWiFiPort, inspectMac, parseWindows
+  numberOf, asciiDigits, subnetOf, validateDNS, validateDevice, validateDevices, routeFields, parseWiFiPort, inspectMac, parseWindows
 } = require('../src/network.cjs');
+const dnsPresets = require('../src/dns-presets.cjs');
 
 const lan = { name: 'en7', ip: '192.168.10.1', router: '192.168.10.126', mask: '255.255.255.128' };
 const valid = { ip: '192.168.10.50', dns1: '1.1.1.1', dns2: '1.0.0.1' };
@@ -42,6 +43,22 @@ test('rejects router, host, non-unicast, out-of-subnet, duplicate and LAN DNS as
   assert.equal(validateDevice({ ...valid, dns2: valid.dns1 }, lan).error, 'duplicateDns');
   assert.equal(validateDevice(valid, null).error, 'noLan');
   assert.equal(validateDevice(null, lan).error, 'invalidDevice');
+});
+
+test('DNS-only validates locally without a LAN and never enters the VPN client validator', () => {
+  const ids = new Set();
+  for (const { id, dns1, dns2 } of dnsPresets) {
+    assert.ok(!ids.has(id));
+    ids.add(id);
+    assert.deepEqual(validateDNS({ dns1, dns2 }), { dns1, dns2 });
+  }
+  assert.deepEqual(validateDNS({ dns1: ' ۱۰.۲۰۲.۱۰.۱۰ ', dns2: '' }), { dns1: '10.202.10.10', dns2: '' });
+  assert.deepEqual(validateDNS({ dns1: lan.router }), { dns1: lan.router, dns2: '' });
+  assert.equal(validateDNS({ dns1: '1.1.1.1', dns2: '۱.۱.۱.۱' }).error, 'duplicateDns');
+  for (const dns1 of ['0.0.0.0', '127.0.0.1', '224.0.0.1', '::1', '', 'https://dns.google']) {
+    assert.equal(validateDNS({ dns1 }).error, 'invalidDns');
+  }
+  assert.deepEqual(validateDevices([{ ...valid, mode: 'dns', enabled: false }], lan), { error: 'invalidDevice' });
 });
 
 test('parsers use route metrics inputs and hardware-port identity rather than fixed interface names', () => {

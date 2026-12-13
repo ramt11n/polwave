@@ -38,6 +38,8 @@ Polwave is a local VPN bridge project for Windows PCs and Macs. It’s designed 
 
 Use **Gaming** to troubleshoot FC 27, Fortnite, Rocket League, Apex Legends or Call of Duty / Warzone. The Mac app can compare DNS resolvers over your existing VPN while sharing is active. [Gaming guide](docs/connection-checks.md#xbox-is-online-but-fc-27-or-another-game-fails)
 
+Use **Connection → Set up device DNS** to keep a console on its regular router and give it custom DNS. The Mac can keep using its VPN, and other devices can still use Polwave’s VPN sharing. [DNS-only setup](docs/setup.md#use-dns-only-on-a-device)
+
 [![Polwave connection dashboard with Shadowrocket, an active TV, and a paused Xbox](docs/images/connection.png)](docs/images/connection.png)
 
 Example session with one device enabled and one paused.

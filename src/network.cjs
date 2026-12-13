@@ -40,23 +40,31 @@ function subnetOf(address, mask) {
   return { low, high, prefix: 32 - Math.log2(inverse + 1), network: addressOf(low) };
 }
 
-function validateDevice(input, lan) {
-  if (!input || typeof input !== 'object') return { error: 'invalidDevice' };
-  const ip = asciiDigits(input.ip);
+function validateDNS(input, subnet = null) {
+  if (!input || typeof input !== 'object') return { error: 'invalidDns' };
   const dns1 = asciiDigits(input.dns1);
   const dns2 = asciiDigits(input.dns2);
+  const dnsValues = [dns1, dns2].filter(Boolean).map(numberOf);
+  if (!dns1 || dnsValues.some(value => !unicast(value) || (subnet && value >= subnet.low && value <= subnet.high))) {
+    return { error: 'invalidDns' };
+  }
+  if (dns1 === dns2) return { error: 'duplicateDns' };
+  return { dns1, dns2 };
+}
+
+function validateDevice(input, lan) {
+  if (!input || typeof input !== 'object' || (input.mode !== undefined && input.mode !== 'vpn')) {
+    return { error: 'invalidDevice' };
+  }
+  const ip = asciiDigits(input.ip);
   const number = numberOf(ip);
   if (!unicast(number)) return { error: 'invalidDevice' };
   const subnet = lan && subnetOf(lan.ip, lan.mask);
   if (!subnet) return { error: 'noLan' };
   if (number <= subnet.low || number >= subnet.high) return { error: 'outsideSubnet' };
   if (ip === lan.ip || ip === lan.router) return { error: 'reservedAddress' };
-  const dnsValues = [dns1, dns2].filter(Boolean).map(numberOf);
-  if (!dns1 || dnsValues.some(value => !unicast(value) || (value >= subnet.low && value <= subnet.high))) {
-    return { error: 'invalidDns' };
-  }
-  if (dns1 === dns2) return { error: 'duplicateDns' };
-  return { ip, dns1, dns2, subnet };
+  const dns = validateDNS(input, subnet);
+  return dns.error ? dns : { ip, ...dns, subnet };
 }
 
 function validateDevices(input, lan) {
@@ -208,5 +216,5 @@ async function inspect() {
   return { platform: 'other', lan: null, route: null, tunnels: [], tunnel: null, split: false, ipv6: null };
 }
 
-module.exports = { numberOf, publicIPv4, asciiDigits, subnetOf, validateDevice, validateDevices, vpnServices, serviceDetails, nameservers, routeFields, parseWiFiPort, inspectMac, parseWindows,
+module.exports = { numberOf, publicIPv4, asciiDigits, subnetOf, validateDNS, validateDevice, validateDevices, vpnServices, serviceDetails, nameservers, routeFields, parseWiFiPort, inspectMac, parseWindows,
   inspect, command, route, tunnelName };

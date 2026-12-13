@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5 · Device DNS
+
+- DNS-only profiles on macOS and Windows with custom IPv4 addresses, seven Iranian presets and six public alternatives.
+- Per-device routing lets DNS-only devices use their router alongside devices using the Mac VPN gateway.
+- English and Persian instructions show where to enter DNS, run the console network test, and restore the original settings.
+
 ## 0.3.4 · Update channels
 
 - Stable checks show their channel. Enable **Include preview releases** to check stable and preview releases together.

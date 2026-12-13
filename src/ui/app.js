@@ -22,6 +22,8 @@ const storedDevices = get('devices', legacy ? [{ ...legacy, id: 'migrated-device
 let profiles = Array.isArray(storedDevices) ? storedDevices.filter(item => item && devices.includes(item.type)
   && /^[a-z0-9-]{1,50}$/i.test(item.id) && ['ip', 'dns1', 'dns2'].every(key => typeof item[key] === 'string')).slice(0, 16) : [];
 let profile = profiles.find(item => item.id === get('selected-device', null)) ?? profiles[0] ?? null;
+let dnsPresets = [];
+let routeDrafts = {};
 let connectivity = null;
 let gameProfiles = [];
 let selectedGame = get('game', 'fc');
@@ -77,7 +79,8 @@ function announce(text) {
 }
 
 function activeMatch() {
-  return session.phase === 'running' && profile?.enabled && match?.same && match.device === profile.id && match.revision === session.revision;
+  const device = bridgeDevice();
+  return session.phase === 'running' && device?.enabled && match?.same && match.device === device.id && match.revision === session.revision;
 }
 
 function statusView() {
@@ -121,6 +124,20 @@ function deviceLabel(device) {
   return typeof device?.name === 'string' && device.name.trim() ? device.name.trim() : t(device?.type || 'noDevice');
 }
 
+function vpnDevices(devices) {
+  return devices.filter(device => device.mode !== 'dns');
+}
+
+function bridgeDevice() {
+  if (profile && profile.mode !== 'dns') return profile;
+  const devices = vpnDevices(profiles);
+  return devices.find(device => device.id === match?.device) ?? devices[0];
+}
+
+function vpnClients(devices) {
+  return vpnDevices(devices).map(({ ip, dns1, dns2, enabled }) => ({ ip, dns1, dns2, enabled }));
+}
+
 function deviceAction(name, label, device, toggle = false) {
   const state = toggle ? ` aria-pressed="${device.enabled === true}"` : '';
   return `<button type="button" class="button quiet" data-action="${name}" data-device="${safe(device.id)}"${state}
@@ -131,12 +148,18 @@ function devicesPanel() {
   const running = session.phase === 'running';
   return `<section class="surface info-card devices-panel">${panelTitle('game', 'savedDevices')}
     ${profiles.length ? `<ul class="device-list">${profiles.map(device => `<li>
-      <div><strong>${safe(deviceLabel(device))}</strong><span>${bdi(device.ip)}</span></div>
-      <div class="update-control">${deviceAction('device-toggle', device.enabled ? (running ? 'shareEnabled' : 'shareReady') : 'sharePaused', device, true)}
+      <div><strong>${safe(deviceLabel(device))}</strong><span>${txt(device.mode === 'dns' ? 'routeDnsOnly' : 'routeVpn')}
+      ${device.mode === 'dns' ? '' : ' · ' + bdi(device.ip)}</span></div>
+      <div class="update-control">${device.mode === 'dns' ? '' :
+        deviceAction('device-toggle', device.enabled ? (running ? 'shareEnabled' : 'shareReady') : 'sharePaused', device, true)}
       ${deviceAction('device-guide', 'deviceGuide', device)}${deviceAction('device-edit', 'editDevice', device)}
       ${deviceAction('device-remove', 'removeDevice', device)}</div></li>`).join('')}</ul>`
-    : `<p>${txt('emptyDevices')}</p>`}
-    ${action('open-setup', profiles.length ? 'addAnother' : 'add', 'quiet', 'plus', profiles.length >= 16 || !!busyAction)}
+    : `<p>${txt(supported ? 'emptyDevices' : 'emptyDnsDevices')}</p>`}
+    <div class="update-control">
+      ${supported ? action('open-setup', profiles.length ? 'addAnother' : 'add', 'quiet', 'plus', profiles.length >= 16 || !!busyAction) : ''}
+      ${action('add-dns', 'addDeviceDns', 'quiet', 'globe', profiles.length >= 16 || !!busyAction)}
+    </div>
+    ${supported && profiles.some(device => device.mode === 'dns') ? `<p>${txt('dnsSplitHelp')}</p>` : ''}
     ${running ? `<p>${txt('devicePauseTip')}</p>` : ''}</section>`;
 }
 
@@ -161,12 +184,14 @@ function connectionPage() {
   const [status, description, tone] = statusView();
   const forwardingInUse = network?.forwarding && session.phase === 'idle';
   const running = session.phase === 'running';
+  const vpnDevice = bridgeDevice();
   const mainAction = running && session.owned ? action('stop', 'stop', 'danger power', 'stop', !!busyAction)
     : session.phase === 'recovery' ? action('recover', 'restore', 'primary power', 'refresh', !!busyAction)
-    : supported ? action('start', 'startAll', 'primary power', 'route', running || !!busyAction)
+    : supported ? (profiles.length && !vpnDevice ? action('show-dns-guide', 'deviceGuide', 'primary power', 'globe', !!busyAction)
+      : action('start', 'startAll', 'primary power', 'route', running || !!busyAction))
     : action('nav-diagnostics', 'openDiagnostics', 'primary', 'pulse');
-  const deviceIcon = profile?.type === 'tv' ? 'screen' : profile?.type === 'other' ? 'screen' : 'game';
-  return `<div class="page-intro"><div><h1>${txt('title')}</h1><p>${txt('subtitle')}</p></div>
+  const deviceIcon = ['tv', 'other'].includes(vpnDevice?.type) ? 'screen' : 'game';
+  return `<div class="page-intro"><div><h1>${txt('title')}</h1><p>${txt(supported ? 'subtitle' : 'windowsSubtitle')}</p></div>
       ${action('refresh', 'refresh', 'quiet', 'refresh', scanning)}</div>
     ${networkError ? `<p class="notice warning" role="status">${txt(networkError)}</p>` : ''}
     <section class="surface bridge-panel" aria-labelledby="path-title">
@@ -176,12 +201,12 @@ function connectionPage() {
         <div class="path-decoration" aria-hidden="true"><div class="route-line"></div><div class="route-line"></div></div>
         ${node('shield', 'source', network?.provider?.name || tunnel?.name || '—', tunnel?.name || t(network?.split ? 'split' : 'noTunnel'), tunnel ? 'detected' : '')}
         ${node('screen', 'computer', lan?.ip || '—', lan?.name || t('noAddress'), lan ? 'detected' : '')}
-        ${node(deviceIcon, 'receiving', profile?.ip || '—', deviceLabel(profile), activeMatch() ? 'detected' : 'pending')}
+        ${node(deviceIcon, 'receiving', vpnDevice?.ip || '—', deviceLabel(vpnDevice), activeMatch() ? 'detected' : 'pending')}
       </div>
       <div class="bridge-foot"><div class="route-status">${pill(t(status), tone)}<p>${txt(description)}</p>
-      ${running ? `<p>${txt('runningDevices')} · ${profiles.filter(device => device.enabled).length}</p>` : ''}</div>${mainAction}</div>
+      ${running ? `<p>${txt('runningDevices')} · ${vpnDevices(profiles).filter(device => device.enabled).length}</p>` : ''}</div>${mainAction}</div>
     </section>
-    ${supported ? devicesPanel() : ''}
+    ${devicesPanel()}
     ${forwardingInUse ? `<div class="notice warning"><div class="icon-box">${ico('info')}</div>
       <span>${txt('forwardingInUse')}</span>${action('nav-diagnostics', 'systemSharingTitle', 'quiet')}</div>` : ''}
     <div class="notice"><div class="icon-box">${ico('info')}</div>
@@ -218,7 +243,7 @@ function diagnosticsPage() {
           ${network?.provider?.serverIP ? '' : 'disabled'}><span>${txt('lookupServer')}</span></label>
         <p>${txt(network?.provider?.serverIP ? 'endpointPrivacy' : 'endpointUnavailable')}</p>
         ${action('egress', 'ipTest', 'quiet', 'globe', !!busyAction)}
-        ${supported && profile && session.phase === 'running'
+        ${supported && bridgeDevice()?.enabled && session.phase === 'running'
           ? action('open-verify', 'compare', 'quiet', 'check') : ''}
       </section>
     </div>
@@ -391,15 +416,40 @@ function formField(name, label, value, placeholder = '') {
 
 function detailsForDevice() {
   return [
-    ['deviceIp', cfg.ip], ['mask', network?.lan?.mask], ['gateway', network?.lan?.ip],
+    ...(cfg.mode === 'dns' ? [] : [['deviceIp', cfg.ip], ['mask', network?.lan?.mask], ['gateway', network?.lan?.ip]]),
     ['dnsPrimary', cfg.dns1], ['dnsSecondary', cfg.dns2]
   ].filter(([, value]) => value);
+}
+
+function deviceValues() {
+  return `<dl class="device-values">${detailsForDevice().map(([label, value]) => `<div><dt>${txt(label)}</dt><dd>
+    ${bdi(value)}<button type="button" class="icon-button" data-action="copy-value" data-value="${safe(value)}"
+    aria-label="${txt('copy')} ${txt(label)}">${ico('copy')}</button></dd></div>`).join('')}</dl>`;
+}
+
+function dnsPresetNote() {
+  const found = dnsPresets.find(item => item.id === cfg.preset);
+  return found?.note ? t(found.note) : '';
+}
+
+function directDnsFields() {
+  return `<label class="field"><span>${txt('dnsProvider')}</span><select id="device-dns-preset" name="preset"
+    aria-describedby="device-dns-note">
+    <option value="">${txt('dnsCustom')}</option>
+    ${['iran', 'public'].map(group => `<optgroup label="${txt('dnsGroup-' + group)}">${dnsPresets.filter(item => item.group === group)
+      .map(item => `<option value="${safe(item.id)}" ${item.id === cfg.preset ? 'selected' : ''}>
+        ${safe(item.name[lang === 'fa' ? 1 : 0])}</option>`).join('')}</optgroup>`).join('')}
+  </select></label>
+  <p class="field-note dns-provider-note" id="device-dns-note" aria-live="polite">${safe(dnsPresetNote())}</p>
+  <div class="form-pair">${formField('dns1', 'dnsPrimary', cfg.dns1)}${formField('dns2', 'dnsSecondary', cfg.dns2)}</div>`;
 }
 
 function renderWizard(focusTitle = false) {
   if (!cfg) return;
   const isLive = session.phase === 'running';
-  const setupTitle = [profiles.some(item => item.id === cfg.id) ? 'editDeviceTitle' : 'setupTitle', 'writeTitle', 'verifyTitle'][stage - 1];
+  const direct = cfg.mode === 'dns';
+  const setupTitle = [profiles.some(item => item.id === cfg.id) ? 'editDeviceTitle' : direct ? 'addDeviceDns' : 'setupTitle',
+    direct ? 'dnsApply' : 'writeTitle', 'verifyTitle'][stage - 1];
   const checkInfo = localCheck?.device === cfg.ip ? `<div class="notice ${localCheck.passed ? 'success' : ''}"><div>
     <p>${txt(localCheck.passed ? 'localTestPassed' : 'localTestHint')}</p>
     <p>${bdi(localCheck.url)}</p>${action('copy-local', 'copyLink', 'quiet', 'copy')}</div></div>` : '';
@@ -412,22 +462,31 @@ function renderWizard(focusTitle = false) {
         ${devices.map(type => `<label class="device-option"><input type="radio" name="type" value="${type}"
           ${cfg.type === type ? 'checked' : ''}><span>${ico(type === 'tv' || type === 'other' ? 'screen' : 'game')}
           ${txt(type)}</span></label>`).join('')}
-      </div></fieldset><p>${txt('deviceFind')}</p>
+      </div></fieldset>
       <label class="field"><span>${txt('deviceName')}</span><input name="name" maxlength="40" autocomplete="off" value="${safe(cfg.name)}"></label>
-      ${formField('ip', 'deviceIp', cfg.ip, '192.168.1.25')}
+      ${supported ? `<label class="field"><span>${txt('deviceRoute')}</span><select id="device-route-mode" name="mode">
+        <option value="vpn" ${direct ? '' : 'selected'}>${txt('routeVpn')}</option>
+        <option value="dns" ${direct ? 'selected' : ''}>${txt('routeDnsOnly')}</option>
+      </select></label>` : ''}
+      ${direct ? `<p class="field-note">${txt('dnsDirectHelp')}</p>${directDnsFields()}`
+        : `<p>${txt('deviceFind')}</p>${formField('ip', 'deviceIp', cfg.ip, '192.168.1.25')}
       <p class="field-note">${txt('useExisting')}</p>
       <details ${dialogError === 'invalidDns' || dialogError === 'duplicateDns' ? 'open' : ''}><summary>DNS</summary>
         <div class="form-pair">${formField('dns1', 'dnsPrimary', cfg.dns1)}${formField('dns2', 'dnsSecondary', cfg.dns2)}</div>
         <p class="field-note">${txt('dnsHint')}</p>
-      </details>
+      </details>`}
     </form>`;
     footer = action('close', 'cancel', 'quiet') + action('next', 'next', 'primary', '', !!busyAction);
+  } else if (stage === 2 && direct) {
+    body = `<p>${txt('dnsRestoreRouter')}</p><p>${txt(cfg.type + 'DnsGuide')}</p>
+      ${deviceValues()}
+      ${dnsPresetNote() ? `<p class="notice">${safe(dnsPresetNote())}</p>` : ''}
+      <p>${txt('dnsConsoleTest')}</p><p class="field-note">${txt('dnsUndo')}</p>`;
+    footer = action('copy-config', 'copySettings', 'quiet', 'copy') + action('close', 'done', 'primary', 'check');
   } else if (stage === 2) {
     const canStart = Boolean(network?.tunnel && network?.lan && session.available && session.phase !== 'recovery' && !network.forwarding);
     body = `<p>${txt(cfg.type + 'Guide')}</p>
-      <dl class="device-values">${detailsForDevice().map(([label, value]) => `<div><dt>${txt(label)}</dt><dd>
-        ${bdi(value)}<button type="button" class="icon-button" data-action="copy-value" data-value="${safe(value)}"
-        aria-label="${txt('copy')} ${txt(label)}">${ico('copy')}</button></dd></div>`).join('')}</dl>
+      ${deviceValues()}
       <p>${txt(isLive ? 'activeHint' : 'startHint')}</p>
       ${cfg.type === 'tv' ? `<p class="notice">${txt('tvTLS')}</p>` : ''}
       ${localButton}${checkInfo}
@@ -452,21 +511,27 @@ function renderWizard(focusTitle = false) {
     footer = action('back', 'back', 'quiet') + action(match?.same ? 'close' : 'compare', match?.same ? 'done' : 'manualCheck', 'primary', 'check', !!busyAction);
   }
   wizard.innerHTML = `<div class="dialog-head"><div><ol class="steps" aria-label="${txt('setupTitle')}">
-    ${['deviceStep', 'settingsStep', 'verificationStep'].map((step, index) => `<li ${index + 1 === stage ? 'aria-current="step"' : ''}
+    ${(direct ? ['deviceStep', 'settingsStep'] : ['deviceStep', 'settingsStep', 'verificationStep']).map((step, index) => `<li ${index + 1 === stage ? 'aria-current="step"' : ''}
       class="${index + 1 <= stage ? 'reached' : ''}"><span>${new Intl.NumberFormat(lang).format(index + 1)}</span>${txt(step)}</li>`).join('')}</ol>
     <h2 tabindex="-1" id="setup-title">${txt(setupTitle)}</h2></div>
-    <button class="icon-button" data-action="close" aria-label="${txt('close')}" ${busyAction === 'start' ? 'disabled' : ''}>${ico('close')}</button></div>
+    <button class="icon-button" data-action="close" aria-label="${txt('close')}" ${busyAction ? 'disabled' : ''}>${ico('close')}</button></div>
     <div class="dialog-body">${body}${dialogError ? `<p role="alert" class="notice warning">${txt(dialogError)}</p>` : ''}</div>
     <div class="dialog-foot">${footer}</div><div class="dialog-toast" id="dialog-toast" role="status"></div>`;
   if (focusTitle) $('#setup-title').focus();
 }
 
-function showWizard(step, trigger, device = null) {
+function routeDefaults(mode) {
+  return mode === 'dns' ? { ip: '', dns1: '', dns2: '', preset: '', enabled: false }
+    : { ip: '', dns1: network?.dns?.[0] ?? '1.1.1.1',
+      dns2: network?.dns ? network.dns[1] ?? '' : '1.0.0.1', preset: '', enabled: true };
+}
+
+function showWizard(step, trigger, device = null, mode = 'vpn') {
   dialogTrigger = trigger?.dataset.action;
   if (device) selectProfile(device.id);
-  const primary = network?.dns?.[0] ?? '1.1.1.1';
-  const secondary = network?.dns ? network.dns[1] ?? '' : '1.0.0.1';
-  cfg = { ...(device || { id: crypto.randomUUID(), name: '', enabled: true, type: 'xbox', ip: '', dns1: primary, dns2: secondary }) };
+  cfg = device ? { ...device, mode: device.mode ?? 'vpn' }
+    : { id: crypto.randomUUID(), name: '', type: 'xbox', mode, ...routeDefaults(mode) };
+  routeDrafts = {};
   stage = step;
   dialogError = '';
   renderWizard();
@@ -526,20 +591,22 @@ function selectProfile(id) {
   save('selected-device', profile?.id || null);
 }
 
-function commitProfiles(next, id = profile?.id) {
+function commitProfiles(next, id = profile?.id, resetMatch = true) {
   profiles = next;
   selectProfile(id);
   save('devices', profiles);
-  match = null;
+  if (resetMatch) match = null;
   render();
 }
 
 async function applyProfiles(next, name, id) {
-  if (session.phase === 'running') {
-    const result = await task(name, () => desktop.reconfigure(next));
+  const clients = vpnClients(next);
+  const changed = JSON.stringify(clients) !== JSON.stringify(vpnClients(profiles));
+  if (changed && session.phase === 'running') {
+    const result = await task(name, () => desktop.reconfigure(clients));
     if (!result?.ok) return false;
   }
-  commitProfiles(next, id);
+  commitProfiles(next, id, changed);
   return true;
 }
 
@@ -647,20 +714,29 @@ async function handle(name, button) {
     if (supported && profiles.length < 16) showWizard(1, button);
     return;
   }
+  if (name === 'add-dns') {
+    if (profiles.length < 16 && !busyAction) showWizard(1, button, null, 'dns');
+    return;
+  }
+  if (name === 'show-dns-guide') {
+    const device = profile?.mode === 'dns' ? profile : profiles.find(item => item.mode === 'dns');
+    if (device && !busyAction) showWizard(2, button, device);
+    return;
+  }
   if (name.startsWith('device-')) {
     const selected = profiles.find(item => item.id === button?.dataset.device);
     if (!selected || busyAction) return;
     if (name === 'device-guide') return showWizard(2, button, selected);
     if (name === 'device-edit') return showWizard(1, button, selected);
-    if (name === 'device-remove' && window.confirm(t('removeDeviceConfirm'))) {
+    if (name === 'device-remove' && window.confirm(t(selected.mode === 'dns' ? 'dnsRemoveConfirm' : 'removeDeviceConfirm'))) {
       await applyProfiles(profiles.filter(item => item.id !== selected.id), name);
     }
-    if (name === 'device-toggle') await applyProfiles(profiles.map(item => item.id === selected.id
+    if (name === 'device-toggle' && selected.mode !== 'dns') await applyProfiles(profiles.map(item => item.id === selected.id
       ? { ...item, enabled: !item.enabled } : item), name, selected.id);
     return;
   }
-  if (name === 'open-verify' && profile?.enabled && session.phase === 'running') return showWizard(3, button, profile);
-  if (name === 'close' && busyAction !== 'start') return wizard.close();
+  if (name === 'open-verify' && bridgeDevice()?.enabled && session.phase === 'running') return showWizard(3, button, bridgeDevice());
+  if (name === 'close' && !busyAction) return wizard.close();
   if (name === 'back') return setStage(stage - 1);
   if (name === 'verify-step') return setStage(3);
   if (name === 'next') {
@@ -668,14 +744,16 @@ async function handle(name, button) {
     dialogError = '';
     const validated = await task(name, () => desktop.validate(cfg));
     if (!validated || validated.error) return;
-    const { ip, dns1, dns2 } = validated;
-    if (profiles.some(item => item.ip === ip && item.id !== cfg.id)) {
+    const direct = cfg.mode === 'dns';
+    const { ip = '', dns1, dns2 } = validated;
+    if (!direct && vpnDevices(profiles).some(item => item.ip === ip && item.id !== cfg.id)) {
       dialogError = 'duplicateDevice';
       renderWizard();
       return;
     }
-    const saved = { id: cfg.id, name: String(cfg.name ?? '').trim().slice(0, 40), type: cfg.type,
-      enabled: cfg.enabled === true, ip, dns1, dns2 };
+    const preset = direct && dnsPresets.find(item => item.dns1 === dns1 && item.dns2 === dns2 && item.id === cfg.preset);
+    const saved = { id: cfg.id, name: String(cfg.name ?? '').trim().slice(0, 40), type: cfg.type, mode: cfg.mode,
+      enabled: !direct && cfg.enabled === true, ip, dns1, dns2, preset: preset?.id ?? '' };
     const next = profiles.some(item => item.id === saved.id)
       ? profiles.map(item => item.id === saved.id ? saved : item) : [...profiles, saved];
     if (await applyProfiles(next, 'save-device', saved.id)) {
@@ -686,10 +764,11 @@ async function handle(name, button) {
   }
   if (name === 'start') {
     if (!profiles.length) return showWizard(1, button);
-    if (!profiles.some(item => item.enabled)) return announce(t('noEnabledDevices'));
-    if (!session.available && !wizard.open) return showWizard(2, button, profile);
+    const clients = vpnClients(profiles);
+    if (!clients.some(item => item.enabled)) return announce(t('noEnabledDevices'));
+    if (!session.available && !wizard.open) return showWizard(2, button, bridgeDevice());
     dialogError = '';
-    const result = await task(name, () => desktop.start({ devices: profiles,
+    const result = await task(name, () => desktop.start({ devices: clients,
       local: network?.lan?.ip, tunnel: network?.tunnel?.name }));
     if (result?.ok) {
       match = null;
@@ -773,14 +852,41 @@ document.addEventListener('click', event => {
   if (button) void handle(button.dataset.action, button);
 });
 wizard.addEventListener('input', event => {
-  if (event.target.name) cfg[event.target.name] = event.target.value;
+  const { name, value } = event.target;
+  if (!cfg || !name || name === 'mode' || name === 'preset') return;
+  cfg[name] = value;
+  if (cfg.mode === 'dns' && cfg.preset && ['dns1', 'dns2'].includes(name)) {
+    cfg.preset = '';
+    $('#device-dns-preset').value = '';
+    $('#device-dns-note').textContent = '';
+  }
+});
+wizard.addEventListener('change', event => {
+  const { name, value } = event.target;
+  if (!cfg || busyAction) return;
+  if (name === 'mode' && supported && ['dns', 'vpn'].includes(value) && value !== cfg.mode) {
+    const { ip, dns1, dns2, preset, enabled } = cfg;
+    routeDrafts[cfg.mode] = { ip, dns1, dns2, preset, enabled };
+    Object.assign(cfg, routeDrafts[value] ?? routeDefaults(value), { mode: value });
+    dialogError = '';
+    renderWizard();
+    $('#device-route-mode')?.focus({ preventScroll: true });
+  }
+  if (name === 'preset' && cfg.mode === 'dns') {
+    const selected = dnsPresets.find(item => item.id === value);
+    cfg.preset = selected?.id ?? '';
+    if (selected) Object.assign(cfg, { dns1: selected.dns1, dns2: selected.dns2 });
+    dialogError = '';
+    renderWizard();
+    $('#device-dns-preset')?.focus({ preventScroll: true });
+  }
 });
 wizard.addEventListener('submit', event => {
   event.preventDefault();
   void handle(event.target.id === 'device-form' ? 'next' : 'compare');
 });
 wizard.addEventListener('cancel', event => {
-  if (busyAction === 'start') event.preventDefault();
+  if (busyAction) event.preventDefault();
 });
 wizard.addEventListener('close', () => {
   cfg = null;
@@ -822,6 +928,11 @@ desktop?.gameProfiles?.().then(items => {
   gameProfiles = items;
   if (!gameProfiles.some(game => game.id === selectedGame)) selectedGame = gameProfiles[0]?.id;
   if (page === 'gaming') render();
+}).catch(() => {});
+desktop?.dnsPresets?.().then(items => {
+  if (!Array.isArray(items)) return;
+  dnsPresets = items;
+  if (wizard.open && stage === 1 && cfg?.mode === 'dns') renderWizard();
 }).catch(() => {});
 render();
 void refresh();

@@ -42,6 +42,17 @@ The device list supports pause, edit, and remove while sharing. Pausing a device
 
 For a TV, use **Test device on Wi-Fi** in **Setup values** to see whether it can reach the Mac. If the browser shows a certificate warning, check the TV’s automatic date and time and run the laptop’s DNS and HTTPS checks. [Full connection checklist](connection-checks.md)
 
+## Use DNS only on a device
+
+1. On Mac or Windows, open **Connection → Set up device DNS**. Pick a preset or enter your own primary and optional secondary IPv4 DNS. Use two addresses if the console requires both.
+2. Connect the console directly to the router. If it previously used your Mac as its gateway, restore its previous IP settings. For most home networks, leave the console’s IP on **Automatic (DHCP)**.
+3. Set only DNS to **Manual** on the console and enter the values from Polwave. On Xbox, open **Settings → General → Network settings → Advanced settings → DNS settings**. On PS5, highlight your network in **Settings → Network → Settings → Set Up Internet Connection**, press **Options**, and open **Advanced Settings**.
+4. Run the console’s network test and then try the specific game. Restore the original DNS or choose **Automatic** on the console to undo.
+
+The Mac can stay on its VPN. DNS-only devices use the router, and devices set to **VPN sharing** can keep using the Mac gateway. Polwave saves the DNS values and setup steps locally. The console sends its own DNS queries and keeps the settings when Polwave closes. The route and match latency still depend on the console’s internet connection and the game.
+
+The Iranian presets are Electro, Radar Game, 403 Online, Shecan, Begzar, Shatel and XoDNS. Radar Game and 403 Online use private IPv4 addresses that depend on the ISP’s route. Shatel is for its own subscribers. XoDNS can require registration of the console connection’s public IP. [Zoomg DNS guide](https://www.zoomg.ir/learning/364787-best-dns-gaming-download/) · [Zoomit DNS guide](https://www.zoomit.ir/howto/423352-best-dns-gaming/) · [XoDNS](https://xodns.net/)
+
 ## Windows 10 and 11 x64
 
 Download the [Windows installer](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe), run it, and choose a language and installation location. Polwave opens to your connection snapshot. Use **Diagnostics** for route, public IPv4, and speed checks. **Settings → Open Mobile hotspot** opens Windows’ hotspot controls for a separate Wi‑Fi network. If Windows offers your VPN as a source, verify the connected device’s exit address. Polwave’s same-Wi-Fi gateway is available on macOS.

@@ -2,6 +2,7 @@ const { promises: dns } = require('node:dns');
 const { isIPv4 } = require('node:net');
 const { performance } = require('node:perf_hooks');
 const network = require('./network.cjs');
+const dnsPresets = require('./dns-presets.cjs');
 
 const eaStatus = 'https://help.ea.com/en/server-status/';
 const epicStatus = 'https://status.epicgames.com/';
@@ -39,10 +40,8 @@ const profiles = {
     guide: 'https://support.activision.com/warzone-2/articles/improving-lag-and-in-game-performance-in-warzone-2'
   }
 };
-const publicResolvers = [
-  { provider: 'cloudflare', servers: ['1.1.1.1', '1.0.0.1'] },
-  { provider: 'quad9', servers: ['9.9.9.9', '149.112.112.112'] }
-];
+const publicResolvers = dnsPresets.filter(preset => ['cloudflare', 'quad9'].includes(preset.id))
+  .map(({ id, dns1, dns2 }) => ({ provider: id, servers: [dns1, dns2] }));
 
 const catalog = Object.entries(profiles).map(([id, profile]) => ({
   id, name: profile.name, hosts: profile.hosts, links: ['status', 'guide', 'account'].filter(key => profile[key])

@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const network = require('./network.cjs');
 const diagnostics = require('./diagnostics.cjs');
 const gaming = require('./gaming.cjs');
+const dnsPresets = require('./dns-presets.cjs');
 const gateway = require('./gateway.cjs');
 const { createDeviceCheck } = require('./device-check.cjs');
 const { createUpdater } = require('./updater.cjs');
@@ -97,6 +98,7 @@ register('openCommunity', async choice => {
   return { ok: true };
 });
 register('gameProfiles', () => gaming.catalog);
+register('dnsPresets', () => dnsPresets);
 register('openGameLink', async input => {
   const url = gaming.externalTarget(input);
   if (!url) return { error: 'systemError' };
@@ -197,6 +199,10 @@ register('speed', async () => {
 });
 
 register('validate', async input => {
+  if (input?.mode === 'dns') {
+    const result = network.validateDNS(input);
+    return result.error === 'invalidDns' ? { error: 'directInvalidDns' } : result;
+  }
   const { lan } = await network.inspect();
   return network.validateDevice(input, lan);
 });

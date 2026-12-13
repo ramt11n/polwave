@@ -268,6 +268,7 @@ legend { color: var(--text); padding: 0 0 7px; font-weight: 720; }
 #update-overlay h2 { margin-block: 1rem; }
 .field select { width: min(100%, 35rem); background: #10111b; border: 1px solid #45435c; border-radius: 8px;
   min-height: 42px; color: var(--text); padding: 7px 10px; font: inherit; }
+.dns-provider-note:empty { display: none; }
 .donation-card { display: grid; grid-template-columns: minmax(124px, 180px) minmax(0, 1fr);
   align-items: center; gap: 1.15rem; margin-block: .9rem; border: 1px solid var(--stroke); border-radius: 12px; padding: 1rem; }
 .donation-card img { inline-size: 100%; block-size: auto; max-inline-size: 180px; border-radius: 9px; }
