@@ -16,12 +16,12 @@
 2. اگر پُل‌وِیو باز است، آن را ببند. در ترمینال دستورهای زیر را اجرا کن.
 
    ```sh
-   git clone --depth 1 --branch v0.3.5 https://github.com/ramt11n/polwave.git
+   git clone --depth 1 --branch v0.3.6 https://github.com/ramt11n/polwave.git
    cd polwave
    bash tools/install-mac.sh
    ```
 
-   می‌توانی [فایل ZIP کد منبع نسخهٔ ۰٫۳٫۵](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.5.zip) را هم از گیت‌هاب بگیری، از حالت فشرده خارج کنی و داخل پوشهٔ آن `bash tools/install-mac.sh` را اجرا کنی. ساخت ممکن است چند دقیقه طول بکشد. برنامه در `~/Applications` یا در محل قابل‌نوشتن نسخهٔ قبلی نصب می‌شود و تنظیماتت باقی می‌ماند.
+   می‌توانی [فایل ZIP کد منبع نسخهٔ ۰٫۳٫۶](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.6.zip) را هم از گیت‌هاب بگیری، از حالت فشرده خارج کنی و داخل پوشهٔ آن `bash tools/install-mac.sh` را اجرا کنی. ساخت ممکن است چند دقیقه طول بکشد. برنامه در `~/Applications` یا در محل قابل‌نوشتن نسخهٔ قبلی نصب می‌شود و تنظیماتت باقی می‌ماند.
 
 ### شروع اشتراک‌گذاری
 

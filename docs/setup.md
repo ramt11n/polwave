@@ -16,12 +16,12 @@
 2. Quit Polwave if it’s already running. In Terminal, run the following from a folder where you can create a checkout.
 
    ```sh
-   git clone --depth 1 --branch v0.3.5 https://github.com/ramt11n/polwave.git
+   git clone --depth 1 --branch v0.3.6 https://github.com/ramt11n/polwave.git
    cd polwave
    bash tools/install-mac.sh
    ```
 
-   You can also download and unpack the [0.3.5 source ZIP](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.5.zip), open Terminal in the extracted folder, and run `bash tools/install-mac.sh` there. The build downloads Electron and can take several minutes. It installs to `~/Applications` for a new installation or reuses the existing writable standard Applications location. It keeps settings outside the app.
+   You can also download and unpack the [0.3.6 source ZIP](https://github.com/ramt11n/polwave/archive/refs/tags/v0.3.6.zip), open Terminal in the extracted folder, and run `bash tools/install-mac.sh` there. The build downloads Electron and can take several minutes. It installs to `~/Applications` for a new installation or reuses the existing writable standard Applications location. It keeps settings outside the app.
 
 ### Start sharing
 

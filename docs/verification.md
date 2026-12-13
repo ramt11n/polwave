@@ -90,3 +90,9 @@ Use a private test LAN where devices can reach each other. Record app, OS, VPN c
 - Unit and UI tests cover validated custom IPv4 addresses, the Iranian and public preset list, saved profiles, English and Persian setup, and keeping DNS-only profiles out of active VPN-sharing rules.
 - The packaged Apple Silicon app opened the DNS-only wizard, saved a 403 Online profile through the actual Electron interface, and returned the same gateway state before and after the operation. [Release build and packaged smoke test](https://github.com/ramt11n/polwave/actions/runs/49123443276)
 - The console’s network test and a live match on the selected ISP are the checks for access and latency. This release was tested without access to a physical console.
+
+## 0.3.6 DNS forwarding
+
+- Automated tests covered the device allowlist, UDP fallback, TCP DNS framing, transaction ID checks, malformed traffic, scoped firewall rules and unchanged saved console addresses. The actual macOS PF parser accepted the two IPv4 port 53 redirects alongside the existing VPN NAT and outbound guard.
+- The running relay returned a real answer over UDP and TCP using the native Wi-Fi-bound upstream sockets while the Mac’s VPN was active. This test exercised the relay and upstream path from a local test client.
+- The Apple Silicon package included the forwarding controls and the updated, backward-compatible network helper. The physical Xbox needs to send a query through the Mac gateway to verify the PF redirect end to end. [Release build and package test](https://github.com/ramt11n/polwave/actions/runs/49128912175)
