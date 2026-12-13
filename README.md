@@ -40,6 +40,8 @@ Use **Gaming** to troubleshoot FC 27, Fortnite, Rocket League, Apex Legends or C
 
 Use **Connection → Set up device DNS** to keep a console on its regular router and give it custom DNS. The Mac can keep using its VPN, and other devices can still use Polwave’s VPN sharing. [DNS-only setup](docs/setup.md#use-dns-only-on-a-device)
 
+For a console already using the Mac gateway, choose **Forward DNS through this Mac** on its device card. Select a resolver in Polwave while keeping the console’s current network settings. [DNS forwarding setup](docs/setup.md#forward-dns-through-the-mac)
+
 [![Polwave connection dashboard with Shadowrocket, an active TV, and a paused Xbox](docs/images/connection.png)](docs/images/connection.png)
 
 Example session with one device enabled and one paused.

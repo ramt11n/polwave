@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6 · DNS forwarding through the Mac
+
+- Forward IPv4 DNS over UDP and TCP for selected devices that already use the Mac as their Polwave gateway.
+- Select an upstream preset or custom address in Polwave. Upstream queries use the Mac’s Wi-Fi route while other device traffic follows the VPN.
+- Includes an updated network helper and a live reply count for the current sharing session.
+
 ## 0.3.5 · Device DNS
 
 - DNS-only profiles on macOS and Windows with custom IPv4 addresses, seven Iranian presets and six public alternatives.

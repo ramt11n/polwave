@@ -135,7 +135,7 @@ function bridgeDevice() {
 }
 
 function vpnClients(devices) {
-  return vpnDevices(devices).map(({ ip, dns1, dns2, enabled }) => ({ ip, dns1, dns2, enabled }));
+  return vpnDevices(devices).map(({ ip, dns1, dns2, enabled, dnsForward }) => ({ ip, dns1, dns2, enabled, dnsForward }));
 }
 
 function deviceAction(name, label, device, toggle = false) {
@@ -149,10 +149,12 @@ function devicesPanel() {
   return `<section class="surface info-card devices-panel">${panelTitle('game', 'savedDevices')}
     ${profiles.length ? `<ul class="device-list">${profiles.map(device => `<li>
       <div><strong>${safe(deviceLabel(device))}</strong><span>${txt(device.mode === 'dns' ? 'routeDnsOnly' : 'routeVpn')}
-      ${device.mode === 'dns' ? '' : ' · ' + bdi(device.ip)}</span></div>
+      ${device.mode === 'dns' ? '' : ' · ' + bdi(device.ip)}</span>
+      ${device.dnsForward ? `<span>${txt('dnsForwarded')}</span>` : ''}</div>
       <div class="update-control">${device.mode === 'dns' ? '' :
         deviceAction('device-toggle', device.enabled ? (running ? 'shareEnabled' : 'shareReady') : 'sharePaused', device, true)}
       ${deviceAction('device-guide', 'deviceGuide', device)}${deviceAction('device-edit', 'editDevice', device)}
+      ${supported && device.mode !== 'dns' ? deviceAction('device-forward', 'dnsForwardAction', device) : ''}
       ${deviceAction('device-remove', 'removeDevice', device)}</div></li>`).join('')}</ul>`
     : `<p>${txt(supported ? 'emptyDevices' : 'emptyDnsDevices')}</p>`}
     <div class="update-control">
@@ -160,6 +162,8 @@ function devicesPanel() {
       ${action('add-dns', 'addDeviceDns', 'quiet', 'globe', profiles.length >= 16 || !!busyAction)}
     </div>
     ${supported && profiles.some(device => device.mode === 'dns') ? `<p>${txt('dnsSplitHelp')}</p>` : ''}
+    ${running && profiles.some(device => device.enabled && device.dnsForward) && session.relayAvailable
+      ? `<p>${txt('dnsForwardReplies')} · ${bdi(session.forwardedDns ?? 0)}</p>` : ''}
     ${running ? `<p>${txt('devicePauseTip')}</p>` : ''}</section>`;
 }
 
@@ -390,6 +394,8 @@ function settingsPage() {
       <p>${txt(session.available ? 'helperOn' : 'helperCopy')}</p>
       ${session.available ? action('recover', 'restore', 'quiet', 'refresh', session.phase === 'running' || !!busyAction)
         : action('install', 'install', 'primary', 'plus', !!busyAction)}
+      ${session.available && !session.relayAvailable
+        ? action('install', 'upgradeDnsHelper', 'quiet', 'plus', session.phase === 'running' || !!busyAction) : ''}
     </section>` : ''}
     ${sharingPanel()}
     ${updatesPanel()}
@@ -433,15 +439,28 @@ function dnsPresetNote() {
 }
 
 function directDnsFields() {
-  return `<label class="field"><span>${txt('dnsProvider')}</span><select id="device-dns-preset" name="preset"
-    aria-describedby="device-dns-note">
-    <option value="">${txt('dnsCustom')}</option>
-    ${['iran', 'public'].map(group => `<optgroup label="${txt('dnsGroup-' + group)}">${dnsPresets.filter(item => item.group === group)
-      .map(item => `<option value="${safe(item.id)}" ${item.id === cfg.preset ? 'selected' : ''}>
-        ${safe(item.name[lang === 'fa' ? 1 : 0])}</option>`).join('')}</optgroup>`).join('')}
-  </select></label>
+  return `${presetPicker('device-dns-preset', 'preset', cfg.preset, 'device-dns-note')}
   <p class="field-note dns-provider-note" id="device-dns-note" aria-live="polite">${safe(dnsPresetNote())}</p>
   <div class="form-pair">${formField('dns1', 'dnsPrimary', cfg.dns1)}${formField('dns2', 'dnsSecondary', cfg.dns2)}</div>`;
+}
+
+function presetPicker(id, name, preset, note) {
+  return `<label class="field"><span>${txt('dnsProvider')}</span><select id="${id}" name="${name}"
+    ${note ? `aria-describedby="${note}"` : ''}>
+    <option value="">${txt('dnsCustom')}</option>
+    ${['iran', 'public'].map(group => `<optgroup label="${txt('dnsGroup-' + group)}">${dnsPresets.filter(item => item.group === group)
+      .map(item => `<option value="${safe(item.id)}" ${item.id === preset ? 'selected' : ''}>
+        ${safe(item.name[lang === 'fa' ? 1 : 0])}</option>`).join('')}</optgroup>`).join('')}
+  </select></label>`;
+}
+
+function forwardDnsFields() {
+  return `<label class="inline-option"><input id="forward-dns" type="checkbox" ${cfg.forwardEnabled ? 'checked' : ''}>
+    <span>${txt('dnsForwardAction')}</span></label>
+  ${cfg.forwardEnabled ? `<p class="field-note">${txt('dnsForwardHelp')}</p>
+    ${presetPicker('forward-dns-preset', 'forwardPreset', cfg.forwardPreset, '')}
+    <div class="form-pair">${formField('forward1', 'dnsForwardPrimary', cfg.forward1)}${formField('forward2', 'dnsForwardSecondary', cfg.forward2)}</div>
+    ${!session.relayAvailable && session.available ? action('install', 'upgradeDnsHelper', 'quiet', 'plus', session.phase === 'running' || !!busyAction) : ''}` : ''}`;
 }
 
 function renderWizard(focusTitle = false) {
@@ -474,7 +493,7 @@ function renderWizard(focusTitle = false) {
       <details ${dialogError === 'invalidDns' || dialogError === 'duplicateDns' ? 'open' : ''}><summary>DNS</summary>
         <div class="form-pair">${formField('dns1', 'dnsPrimary', cfg.dns1)}${formField('dns2', 'dnsSecondary', cfg.dns2)}</div>
         <p class="field-note">${txt('dnsHint')}</p>
-      </details>`}
+      </details>${forwardDnsFields()}`}
     </form>`;
     footer = action('close', 'cancel', 'quiet') + action('next', 'next', 'primary', '', !!busyAction);
   } else if (stage === 2 && direct) {
@@ -484,9 +503,12 @@ function renderWizard(focusTitle = false) {
       <p>${txt('dnsConsoleTest')}</p><p class="field-note">${txt('dnsUndo')}</p>`;
     footer = action('copy-config', 'copySettings', 'quiet', 'copy') + action('close', 'done', 'primary', 'check');
   } else if (stage === 2) {
-    const canStart = Boolean(network?.tunnel && network?.lan && session.available && session.phase !== 'recovery' && !network.forwarding);
+    const needsUpgrade = cfg.dnsForward && !session.relayAvailable;
+    const canStart = Boolean(network?.tunnel && network?.lan && session.available && session.phase !== 'recovery' && !network.forwarding && !needsUpgrade);
     body = `<p>${txt(cfg.type + 'Guide')}</p>
       ${deviceValues()}
+      ${cfg.dnsForward ? `<p class="notice">${txt('dnsForwardGuide')} ${bdi([cfg.dnsForward.dns1, cfg.dnsForward.dns2].filter(Boolean).join(' / '))}.</p>` : ''}
+      ${needsUpgrade && session.available ? action('install', 'upgradeDnsHelper', 'quiet', 'plus', isLive || !!busyAction) : ''}
       <p>${txt(isLive ? 'activeHint' : 'startHint')}</p>
       ${cfg.type === 'tv' ? `<p class="notice">${txt('tvTLS')}</p>` : ''}
       ${localButton}${checkInfo}
@@ -526,17 +548,25 @@ function routeDefaults(mode) {
       dns2: network?.dns ? network.dns[1] ?? '' : '1.0.0.1', preset: '', enabled: true };
 }
 
-function showWizard(step, trigger, device = null, mode = 'vpn') {
+function loadForwardDraft(forward = false) {
+  cfg.forwardEnabled = forward || Boolean(cfg.dnsForward);
+  cfg.forward1 = cfg.dnsForward?.dns1 ?? '';
+  cfg.forward2 = cfg.dnsForward?.dns2 ?? '';
+  cfg.forwardPreset = dnsPresets.find(item => item.dns1 === cfg.forward1 && item.dns2 === cfg.forward2)?.id ?? '';
+}
+
+function showWizard(step, trigger, device = null, mode = 'vpn', forward = false) {
   dialogTrigger = trigger?.dataset.action;
   if (device) selectProfile(device.id);
   cfg = device ? { ...device, mode: device.mode ?? 'vpn' }
     : { id: crypto.randomUUID(), name: '', type: 'xbox', mode, ...routeDefaults(mode) };
+  loadForwardDraft(forward);
   routeDrafts = {};
   stage = step;
   dialogError = '';
   renderWizard();
   wizard.showModal();
-  $('#setup-title').focus();
+  (forward ? $('#forward-dns-preset') : $('#setup-title'))?.focus();
 }
 
 function setStage(next) {
@@ -728,6 +758,7 @@ async function handle(name, button) {
     if (!selected || busyAction) return;
     if (name === 'device-guide') return showWizard(2, button, selected);
     if (name === 'device-edit') return showWizard(1, button, selected);
+    if (name === 'device-forward' && supported && selected.mode !== 'dns') return showWizard(1, button, selected, 'vpn', true);
     if (name === 'device-remove' && window.confirm(t(selected.mode === 'dns' ? 'dnsRemoveConfirm' : 'removeDeviceConfirm'))) {
       await applyProfiles(profiles.filter(item => item.id !== selected.id), name);
     }
@@ -742,7 +773,8 @@ async function handle(name, button) {
   if (name === 'next') {
     capture();
     dialogError = '';
-    const validated = await task(name, () => desktop.validate(cfg));
+    const validated = await task(name, () => desktop.validate({ ...cfg,
+      dnsForward: cfg.mode !== 'dns' && cfg.forwardEnabled ? { dns1: cfg.forward1, dns2: cfg.forward2 } : undefined }));
     if (!validated || validated.error) return;
     const direct = cfg.mode === 'dns';
     const { ip = '', dns1, dns2 } = validated;
@@ -754,10 +786,12 @@ async function handle(name, button) {
     const preset = direct && dnsPresets.find(item => item.dns1 === dns1 && item.dns2 === dns2 && item.id === cfg.preset);
     const saved = { id: cfg.id, name: String(cfg.name ?? '').trim().slice(0, 40), type: cfg.type, mode: cfg.mode,
       enabled: !direct && cfg.enabled === true, ip, dns1, dns2, preset: preset?.id ?? '' };
+    if (validated.dnsForward) saved.dnsForward = validated.dnsForward;
     const next = profiles.some(item => item.id === saved.id)
       ? profiles.map(item => item.id === saved.id ? saved : item) : [...profiles, saved];
     if (await applyProfiles(next, 'save-device', saved.id)) {
       cfg = { ...saved };
+      loadForwardDraft();
       setStage(2);
     }
     return;
@@ -766,6 +800,10 @@ async function handle(name, button) {
     if (!profiles.length) return showWizard(1, button);
     const clients = vpnClients(profiles);
     if (!clients.some(item => item.enabled)) return announce(t('noEnabledDevices'));
+    if (!session.relayAvailable && !wizard.open) {
+      const forwards = vpnDevices(profiles).find(item => item.enabled && item.dnsForward);
+      if (forwards) return showWizard(2, button, forwards);
+    }
     if (!session.available && !wizard.open) return showWizard(2, button, bridgeDevice());
     dialogError = '';
     const result = await task(name, () => desktop.start({ devices: clients,
@@ -853,17 +891,34 @@ document.addEventListener('click', event => {
 });
 wizard.addEventListener('input', event => {
   const { name, value } = event.target;
-  if (!cfg || !name || name === 'mode' || name === 'preset') return;
+  if (!cfg || !name || ['mode', 'preset', 'forwardPreset'].includes(name)) return;
   cfg[name] = value;
   if (cfg.mode === 'dns' && cfg.preset && ['dns1', 'dns2'].includes(name)) {
     cfg.preset = '';
     $('#device-dns-preset').value = '';
     $('#device-dns-note').textContent = '';
   }
+  if (cfg.forwardPreset && ['forward1', 'forward2'].includes(name)) {
+    cfg.forwardPreset = '';
+    $('#forward-dns-preset').value = '';
+  }
 });
 wizard.addEventListener('change', event => {
   const { name, value } = event.target;
   if (!cfg || busyAction) return;
+  if (event.target.id === 'forward-dns') {
+    cfg.forwardEnabled = event.target.checked;
+    renderWizard();
+    $('#forward-dns')?.focus({ preventScroll: true });
+  }
+  if (name === 'forwardPreset') {
+    const selected = dnsPresets.find(item => item.id === value);
+    cfg.forwardPreset = selected?.id ?? '';
+    if (selected) Object.assign(cfg, { forward1: selected.dns1, forward2: selected.dns2 });
+    dialogError = '';
+    renderWizard();
+    $('#forward-dns-preset')?.focus({ preventScroll: true });
+  }
   if (name === 'mode' && supported && ['dns', 'vpn'].includes(value) && value !== cfg.mode) {
     const { ip, dns1, dns2, preset, enabled } = cfg;
     routeDrafts[cfg.mode] = { ip, dns1, dns2, preset, enabled };
@@ -932,7 +987,7 @@ desktop?.gameProfiles?.().then(items => {
 desktop?.dnsPresets?.().then(items => {
   if (!Array.isArray(items)) return;
   dnsPresets = items;
-  if (wizard.open && stage === 1 && cfg?.mode === 'dns') renderWizard();
+  if (wizard.open && stage === 1 && (cfg?.mode === 'dns' || cfg?.forwardEnabled)) renderWizard();
 }).catch(() => {});
 render();
 void refresh();

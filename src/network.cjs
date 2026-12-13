@@ -64,7 +64,15 @@ function validateDevice(input, lan) {
   if (number <= subnet.low || number >= subnet.high) return { error: 'outsideSubnet' };
   if (ip === lan.ip || ip === lan.router) return { error: 'reservedAddress' };
   const dns = validateDNS(input, subnet);
-  return dns.error ? dns : { ip, ...dns, subnet };
+  if (dns.error) return dns;
+  const result = { ip, ...dns, subnet };
+  if (input.dnsForward != null) {
+    const forward = validateDNS(input.dnsForward);
+    if (forward.error) return forward;
+    if ([forward.dns1, forward.dns2].includes(lan.ip)) return { error: 'invalidDns' };
+    result.dnsForward = forward;
+  }
+  return result;
 }
 
 function validateDevices(input, lan) {
@@ -77,7 +85,8 @@ function validateDevices(input, lan) {
     if (typeof device.enabled !== 'boolean') return { error: 'invalidDevice' };
     if (addresses.has(checked.ip)) return { error: 'duplicateDevice' };
     addresses.add(checked.ip);
-    clients.push({ ip: checked.ip, dns1: checked.dns1, dns2: checked.dns2, enabled: device.enabled });
+    const { subnet, ...client } = checked;
+    clients.push({ ...client, enabled: device.enabled });
   }
   return { clients };
 }

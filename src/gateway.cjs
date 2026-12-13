@@ -2,6 +2,7 @@ const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
 const net = require('node:net');
 const { command, inspect, route, validateDevices } = require('./network.cjs');
+const { openDnsRelay, queryResolver } = require('./dns-relay.cjs');
 
 const helper = '/Library/PrivilegedHelperTools/app.polwave.gateway';
 const statusFile = '/private/var/run/polwave/status.json';
@@ -31,41 +32,68 @@ const errorResult = error => {
 };
 
 let lease;
+let dnsRelay;
 let starting = false;
 let changing = false;
 
-async function isInstalled() {
-  if (process.platform !== 'darwin') return false;
+async function helperCapabilities() {
+  if (process.platform !== 'darwin') return null;
   try {
     const found = await fs.lstat(helper);
-    if (!found.isFile() || found.uid !== 0 || (found.mode & 0o022) !== 0) return false;
-    return (await command(helper, ['version'])) === '2';
+    if (!found.isFile() || found.uid !== 0 || (found.mode & 0o022) !== 0) return null;
+    if ((await command(helper, ['version'])) !== '2') return null;
+    const reply = await command(helper, ['capabilities']).catch(() => '');
+    return { relayAvailable: reply.split(/\s+/).includes('dns-forward') };
   } catch {
-    return false;
+    return null;
   }
 }
 
 async function status() {
-  const available = await isInstalled();
+  const capabilities = await helperCapabilities();
+  const available = Boolean(capabilities);
+  const relayAvailable = capabilities?.relayAvailable ?? false;
   if (!available) return { phase: 'idle', available };
   try {
     const found = JSON.parse(await fs.readFile(statusFile, 'utf8'));
     if (found.phase === 'running') {
       try { process.kill(found.worker, 0); }
       catch (error) {
-        if (error.code !== 'EPERM') return { available, phase: 'recovery', reason: 'recoveryRequired' };
+        if (error.code !== 'EPERM') return { available, relayAvailable, phase: 'recovery', reason: 'recoveryRequired' };
       }
     }
-    return { available, phase: found.phase, reason: found.reason, revision: found.revision,
-      owned: found.lease === lease?.pid };
+    return { available, relayAvailable, phase: found.phase, reason: found.reason, revision: found.revision,
+      owned: found.lease === lease?.pid, forwardedDns: dnsRelay?.count() ?? 0 };
   } catch {
-    return { available, phase: 'idle' };
+    return { available, relayAvailable, phase: 'idle' };
   }
 }
 
 function endLease() {
   lease?.stdin.destroy();
   lease = null;
+  dnsRelay?.close();
+  dnsRelay = null;
+}
+
+async function relayClients(config, network, current) {
+  const forwards = config.filter(client => client.enabled && client.dnsForward);
+  if (forwards.length) {
+    if (!current.relayAvailable) return { error: 'relayHelperMissing' };
+    const servers = new Set(forwards.flatMap(({ dnsForward }) => [dnsForward.dns1, dnsForward.dns2].filter(Boolean)));
+    const paths = await Promise.all([...servers].map(address => route(address, network.lan.name)));
+    if (paths.some(path => path.name !== network.lan.name)) return { error: 'dnsDirectUnavailable' };
+    if (!dnsRelay) {
+      try {
+        dnsRelay = await openDnsRelay(network.lan.ip,
+          (server, transport, packet) => queryResolver(helper, network.lan.name, server, transport, packet), endLease);
+      } catch {
+        return { error: 'dnsRelayUnavailable' };
+      }
+    }
+  }
+  return { clients: config.map(({ dnsForward, ...client }) =>
+    client.enabled && dnsForward ? { ...client, relayPort: dnsRelay.port } : client) };
 }
 
 function elevated(args) {
@@ -96,12 +124,18 @@ async function start(input) {
     const child = spawn('/bin/cat', [], { stdio: ['pipe', 'ignore', 'ignore'] });
     child.stdin.on('error', () => {});
     child.on('error', () => {});
-    child.once('exit', () => { if (lease === child) lease = null; });
+    child.once('exit', () => { if (lease === child) endLease(); });
     if (!child.pid) { child.stdin.destroy(); return { error: 'systemError' }; }
     lease = child;
+    const relayed = await relayClients(config.clients, network, current);
+    if (relayed.error || lease !== child) {
+      endLease();
+      return relayed.error ? relayed : { error: 'leaseEnded' };
+    }
+    dnsRelay?.configure(config.clients);
     let finished;
     elevated(['serve', String(child.pid), network.lan.name, network.lan.ip,
-      network.tunnel.name, JSON.stringify(config.clients)]).then(result => {
+      network.tunnel.name, JSON.stringify(relayed.clients)]).then(result => {
       finished = result;
       if (lease === child) endLease();
     });
@@ -126,7 +160,7 @@ async function start(input) {
 async function checkClients(input, network) {
   const config = validateDevices(input, network.lan);
   if (config.error) return config;
-  const dns = [...new Set(config.clients.filter(client => client.enabled).flatMap(client =>
+  const dns = [...new Set(config.clients.filter(client => client.enabled && !client.dnsForward).flatMap(client =>
     [client.dns1, client.dns2].filter(Boolean)))];
   const routes = await Promise.all(dns.map(address => route(address)));
   if (routes.some(sample => sample.name !== network.tunnel.name)) return { error: 'dnsOutsideTunnel' };
@@ -164,12 +198,22 @@ async function reconfigure(input) {
     if (!network.tunnel || !network.lan) return { error: 'routeChanged' };
     const config = await checkClients(input, network);
     if (config.error) return config;
-    const result = await control(config.clients);
+    const relayed = await relayClients(config.clients, network, current);
+    if (relayed.error) return relayed;
+    if (!lease) {
+      endLease();
+      return { error: 'leaseEnded' };
+    }
+    const result = await control(relayed.clients);
     if (!result) {
       endLease();
       return { error: 'recoveryRequired' };
     }
-    return result.status === 'ok' ? { ok: true } : {
+    if (result.status === 'ok') {
+      dnsRelay?.configure(config.clients);
+      return { ok: true };
+    }
+    return {
       error: resultCodes.has(result.error) ? result.error : 'invalidDevice'
     };
   } catch {
@@ -178,7 +222,7 @@ async function reconfigure(input) {
 }
 
 async function prepare() {
-  if (!await isInstalled()) return { error: 'helperMissing' };
+  if (!await helperCapabilities()) return { error: 'helperMissing' };
   if (starting || changing || lease) return { error: 'sessionBusy' };
   return elevated(['prepare']);
 }
@@ -196,7 +240,7 @@ async function stop() {
 }
 
 async function recover() {
-  if (!await isInstalled()) return { error: 'helperMissing' };
+  if (!await helperCapabilities()) return { error: 'helperMissing' };
   const current = await status();
   if (current.phase === 'running' || starting) return { error: 'sessionBusy' };
   return elevated(['recover']);

@@ -89,6 +89,7 @@ struct Client: Codable {
     let dns1: String
     let dns2: String
     let enabled: Bool
+    var relayPort: UInt16? = nil
 
     var dns: [String] { [dns1, dns2].filter { !$0.isEmpty } }
 }
@@ -102,6 +103,7 @@ struct Session {
     private(set) var known = Set<String>()
 
     var enabled: Set<String> { Set(clients.filter(\.enabled).map(\.ip)) }
+    var redirects: [Client] { clients.filter { $0.enabled && $0.relayPort != nil } }
 
     init(_ values: [String]) throws {
         guard values.count == 5,
@@ -126,7 +128,8 @@ struct Session {
         guard addresses.count == decoded.count, known.union(addresses).count <= 64,
               decoded.allSatisfy({ client in
                   isUnicast(client.ip) && client.ip != local && isUnicast(client.dns1) &&
-                  client.dns.allSatisfy(isUnicast) && client.dns1 != client.dns2
+                  client.dns.allSatisfy(isUnicast) && client.dns1 != client.dns2 &&
+                  (client.relayPort ?? 1024) >= 1024
               }) else { throw Failure("invalidDevice") }
         known.formUnion(addresses)
         clients = decoded
@@ -134,13 +137,17 @@ struct Session {
 
     func rules(subnet: String) -> String {
         let nat = enabled.sorted().map { "nat on \(tunnel) inet from \($0)/32 to any -> (\(tunnel))" }
+        let dns = redirects.flatMap { client -> [String] in
+            guard let port = client.relayPort else { return [] }
+            return ["udp", "tcp"].map { "rdr on \(lan) inet proto \($0) from \(client.ip)/32 to any port 53 -> \(local) port \(port)" }
+        }
         let denied = known.subtracting(enabled).sorted().map {
             "block drop in quick on \(lan) inet from \($0)/32 to ! \(subnet)"
         }
         let guarded = known.sorted().map {
             "block drop out quick on ! \(tunnel) inet from \($0)/32 to ! \(subnet)"
         }
-        return (nat + denied + guarded).joined(separator: "\n") + "\n"
+        return (nat + dns + denied + guarded).joined(separator: "\n") + "\n"
     }
 }
 
@@ -292,7 +299,7 @@ struct System {
         for dest in probes {
             guard try route([dest])["interface"] == session.tunnel else { throw Failure("routeChanged") }
         }
-        for dest in Set(session.clients.filter(\.enabled).flatMap(\.dns)).subtracting(probes) {
+        for dest in Set(session.clients.filter { $0.enabled && $0.relayPort == nil }.flatMap(\.dns)).subtracting(probes) {
             guard try route([dest])["interface"] == session.tunnel else { throw Failure("dnsOutsideTunnel") }
         }
         let tunnel = try checked("/sbin/ifconfig", [session.tunnel, "inet"], "routeChanged")
@@ -350,6 +357,7 @@ struct System {
 
     func install(_ session: Session, path: PathFingerprint, receipt: inout Receipt,
                  persist: (Receipt) throws -> Void) throws {
+        try requireRedirectAnchor(session)
         let rules = session.rules(subnet: path.subnet)
         _ = try checked(pf, ["-n", "-a", anchor, "-f", "-"], "ruleRejected", rules)
         let enable = try checked(pf, ["-E"], "firewallUnavailable")
@@ -378,11 +386,16 @@ struct System {
             let escaped = NSRegularExpression.escapedPattern(for: address)
             return matches(output, "(?<![0-9.])" + escaped + #"(?=[/\s]|$)"#)
         }
-        return session.enabled.allSatisfy { ruleContains(nat, $0) }
+        let redirects = nat.split(separator: "\n").filter { $0.hasPrefix("rdr ") }
+        let translations = nat.split(separator: "\n").filter { $0.hasPrefix("nat ") }
+        return session.redirects.allSatisfy { client in
+            redirects.filter { ruleContains(String($0), client.ip) && $0.hasSuffix("port \(client.relayPort ?? 0)") }.count >= 2
+        } && session.enabled.allSatisfy { ip in translations.contains { ruleContains(String($0), ip) } }
             && session.known.allSatisfy { ruleContains(filter, $0) }
     }
 
     func reconfigure(_ next: Session, previous: Session, path: PathFingerprint) throws {
+        try requireRedirectAnchor(next)
         let rules = next.rules(subnet: path.subnet)
         _ = try checked(pf, ["-n", "-a", anchor, "-f", "-"], "ruleRejected", rules)
         _ = try checked(pf, ["-a", anchor, "-f", "-"], "ruleRejected", rules)
@@ -390,6 +403,14 @@ struct System {
             _ = try checked(pf, ["-k", ip], "ruleRejected")
         }
         guard try rulesPresent(next) else { throw Failure("ruleRejected") }
+    }
+
+    func requireRedirectAnchor(_ session: Session) throws {
+        if session.redirects.isEmpty { return }
+        let nat = try checked(pf, ["-sn"], "firewallUnavailable")
+        guard matches(nat, #"(?m)^rdr-anchor "com\.apple/\*" all\s*$"#) else {
+            throw Failure("firewallUnavailable")
+        }
     }
 
     func restore(_ receipt: inout Receipt, persist: (Receipt) throws -> Void) throws {
@@ -458,6 +479,8 @@ func pruneReceipt() throws {
 func runHelper() throws {
     let arguments = Array(CommandLine.arguments.dropFirst())
     if arguments == ["version"] { print("2"); return }
+    if arguments == ["capabilities"] { print("dns-forward"); return }
+    if arguments.first == "dns-query" { try forwardDNS(Array(arguments.dropFirst())); return }
     guard geteuid() == 0 else { throw Failure("permissionDenied") }
     _ = umask(0o022)
     _ = signal(SIGPIPE, SIG_IGN)
@@ -508,6 +531,7 @@ func runHelper() throws {
                 do {
                     var requested = session
                     try requested.replace(data)
+                    try system.requireRedirectAnchor(requested)
                     guard try system.preflight(requested) == path else { throw Failure("routeChanged") }
                     next = requested
                 } catch {

@@ -53,6 +53,14 @@ The Mac can stay on its VPN. DNS-only devices use the router, and devices set to
 
 The Iranian presets are Electro, Radar Game, 403 Online, Shecan, Begzar, Shatel and XoDNS. Radar Game and 403 Online use private IPv4 addresses that depend on the ISP’s route. Shatel is for its own subscribers. XoDNS can require registration of the console connection’s public IP. [Zoomg DNS guide](https://www.zoomg.ir/learning/364787-best-dns-gaming-download/) · [Zoomit DNS guide](https://www.zoomit.ir/howto/423352-best-dns-gaming/) · [XoDNS](https://xodns.net/)
 
+## Forward DNS through the Mac
+
+1. Update Polwave and use **Settings → Network helper → Upgrade helper for DNS forwarding**. Approve the helper installer from macOS while sharing is off.
+2. Keep the console using the Mac as its gateway. Under **Connection → Your devices**, choose **Forward DNS through this Mac** for the console. Pick a DNS preset or enter one or two custom upstream IPv4 addresses, then save.
+3. Start VPN sharing if it is off. Open the console’s network test or game and check **Forwarded DNS replies** in Polwave. After an upstream change, allow the console’s cached lookups to expire or relaunch the game.
+
+The helper redirects regular IPv4 UDP and TCP requests on port 53 from the selected device to a local relay. The relay sends the queries over the Mac’s Wi-Fi interface. Other forwarded IPv4 traffic continues through the VPN. The console keeps its existing gateway and DNS settings when its DNS packets already pass through the Mac. A console that uses the router directly needs its traffic pointed to the Mac before Polwave can forward its queries. IPv6 DNS and encrypted DNS follow their configured paths.
+
 ## Windows 10 and 11 x64
 
 Download the [Windows installer](https://github.com/ramt11n/polwave/releases/latest/download/Polwave-Windows-x64-Setup.exe), run it, and choose a language and installation location. Polwave opens to your connection snapshot. Use **Diagnostics** for route, public IPv4, and speed checks. **Settings → Open Mobile hotspot** opens Windows’ hotspot controls for a separate Wi‑Fi network. If Windows offers your VPN as a source, verify the connected device’s exit address. Polwave’s same-Wi-Fi gateway is available on macOS.

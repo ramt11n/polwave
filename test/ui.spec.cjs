@@ -22,9 +22,9 @@ async function open(page, options = {}) {
     const result = validateDNS(input);
     return result.error === 'invalidDns' ? { error: 'directInvalidDns' } : result;
   });
-  await page.addInitScript(({ gatewayNetwork, platform, helper, egress, routes, catalog, dnsPresets }) => {
+  await page.addInitScript(({ gatewayNetwork, platform, helper, relay, egress, routes, catalog, dnsPresets }) => {
     window.simulatedNetwork = gatewayNetwork;
-    window.simulatedStatus = { phase: 'idle', available: helper };
+    window.simulatedStatus = { phase: 'idle', available: helper, relayAvailable: relay };
     window.fixtureUpdate = { phase: 'idle', version: '0.2.0', enabled: true, includePreviews: localStorage.getItem('preview-fixture') === 'true' };
     Object.defineProperty(window, "bridge", { value: {
       platform,
@@ -46,7 +46,7 @@ async function open(page, options = {}) {
       start: async input => {
         window.lastStart = input;
         if (window.simulatedStartError) return { error: window.simulatedStartError };
-        window.simulatedStatus = { phase: 'running', available: true, owned: true, revision: 'fixture' };
+        window.simulatedStatus = { phase: 'running', available: true, relayAvailable: relay, owned: true, revision: 'fixture' };
         return { ok: true, revision: 'fixture' };
       },
       reconfigure: async clients => { window.lastConfiguration = clients; return { ok: true }; },
@@ -84,7 +84,7 @@ async function open(page, options = {}) {
       copy: async value => { window.copiedValue = value; return { ok: true }; }
     } });
   }, { gatewayNetwork: options.network ?? network, platform: options.platform ?? 'darwin',
-    helper: options.helper ?? true, egress: ipAnswer, routes, catalog, dnsPresets });
+    helper: options.helper ?? true, relay: options.relay ?? true, egress: ipAnswer, routes, catalog, dnsPresets });
   await page.goto(appURL);
   await expect(page.getByText('Wi-Fi detected', { exact: true })).toBeVisible();
   return unexpected;
@@ -256,6 +256,28 @@ test('Windows can save and reopen a Persian custom DNS-only setup without a VPN 
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: /مقادیر/ }).click();
   await expect(dialog.getByText('192.168.10.2', { exact: true })).toBeVisible();
+});
+
+test('DNS forwarding can change the upstream resolver without changing the saved console DNS', async ({ page }) => {
+  const unexpected = await open(page);
+  await reachInstructions(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Start sharing', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop sharing', exact: true })).toBeVisible();
+  const before = await page.evaluate(() => window.lastStart.devices[0]);
+  await page.getByRole('button', { name: 'Forward DNS through this Mac' }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'Forward DNS through this Mac' })).toBeChecked();
+  await dialog.getByLabel('DNS provider').selectOption('403');
+  await expect(dialog.getByLabel('Upstream primary DNS')).toHaveValue('10.202.10.202');
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(dialog.getByText('Keep your console’s current network settings', { exact: false })).toBeVisible();
+  const [after] = await page.evaluate(() => window.lastConfiguration);
+  expect(after).toEqual({ ...before, dnsForward: { dns1: '10.202.10.202', dns2: '10.202.10.102' } });
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByText('DNS via this Mac', { exact: true })).toBeVisible();
+  await expect(page.getByText('Forwarded DNS replies', { exact: false })).toBeVisible();
+  expect(unexpected).toEqual([]);
 });
 
 test('Gaming opens official links, compares DNS only on opt-in, and leaves sharing running', async ({ page }) => {

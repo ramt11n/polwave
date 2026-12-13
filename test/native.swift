@@ -12,6 +12,27 @@ func output(_ text: String = "") -> Result { Result(status: 0, output: text) }
         precondition(rule.contains("nat on utun4 inet from 192.0.2.24/32"))
         precondition(rule.contains("nat on utun4 inet from 192.0.2.26/32"))
         precondition(rule.contains("block drop out quick on ! utun4 inet from 192.0.2.24/32"))
+        var forwarded = client
+        forwarded.relayPort = 50053
+        let dnsSession = try Session(["133", "en7", "192.0.2.10", "utun4",
+            String(decoding: try JSONEncoder().encode([forwarded, tv]), as: UTF8.self)])
+        let dnsRules = dnsSession.rules(subnet: "192.0.2.0/24")
+        for proto in ["udp", "tcp"] {
+            precondition(dnsRules.contains("rdr on en7 inet proto \(proto) from 192.0.2.24/32 to any port 53 -> 192.0.2.10 port 50053"))
+        }
+        precondition(!dnsRules.contains("from 192.0.2.26/32 to any port 53"))
+        precondition(dnsRules.contains("nat on utun4 inet from 192.0.2.24/32"))
+        let redirectUnavailable = System(command: { _, _, _ in output() })
+        do {
+            try redirectUnavailable.requireRedirectAnchor(dnsSession)
+            fatalError("expected missing redirect anchor to be rejected")
+        } catch let error as Failure {
+            precondition(error.code == "firewallUnavailable")
+        }
+        var unsafeForward = forwarded
+        unsafeForward.relayPort = 53
+        var invalid = session
+        precondition((try? invalid.replace(JSONEncoder().encode([unsafeForward]))) == nil)
         var toggled = session
         try toggled.replace(JSONEncoder().encode([tv]))
         let changed = toggled.rules(subnet: "192.0.2.0/24")

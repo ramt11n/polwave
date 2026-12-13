@@ -46,7 +46,7 @@ notarize() {
 }
 
 for arch in "${archs[@]}"; do
-  swiftc -parse-as-library -Osize -target "${arch}-apple-macosx13.0" native/Helper.swift -o "$work/helper-$arch"
+  swiftc -parse-as-library -Osize -target "${arch}-apple-macosx13.0" native/Helper.swift native/DNSForward.swift -o "$work/helper-$arch"
   swiftc -parse-as-library -Osize -target "${arch}-apple-macosx13.0" native/UpdateSwap.swift -o "$work/update-swap-$arch"
 done
 lipo -create "$work/update-swap-arm64" "$work/update-swap-x86_64" -output build/update-swap

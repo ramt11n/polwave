@@ -59,6 +59,9 @@ test('DNS-only validates locally without a LAN and never enters the VPN client v
     assert.equal(validateDNS({ dns1 }).error, 'invalidDns');
   }
   assert.deepEqual(validateDevices([{ ...valid, mode: 'dns', enabled: false }], lan), { error: 'invalidDevice' });
+  const forwarded = { ...valid, enabled: true, dnsForward: { dns1: '۱۰.۲۰۲.۱۰.۱۰' } };
+  assert.deepEqual(validateDevices([forwarded], lan).clients[0].dnsForward, { dns1: '10.202.10.10', dns2: '' });
+  assert.equal(validateDevices([{ ...forwarded, dnsForward: { dns1: lan.ip } }], lan).error, 'invalidDns');
 });
 
 test('parsers use route metrics inputs and hardware-port identity rather than fixed interface names', () => {
